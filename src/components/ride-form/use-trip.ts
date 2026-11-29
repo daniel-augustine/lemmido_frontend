@@ -42,6 +42,9 @@ export type Trip = {
     leaveBaseMinutes: number;
     // Driving plus the time at the destination: what helper availability is checked for
     taskMinutes: number;
+    // How long the job keeps the helper busy, base to base, on the 30 min grid:
+    // what the 9 h limit is checked against
+    jobMinutes: number;
     // What was priced: a driver in the customer's vehicle is always a round trip,
     // and a one-way driver doesn't wait
     roundTrip: boolean;

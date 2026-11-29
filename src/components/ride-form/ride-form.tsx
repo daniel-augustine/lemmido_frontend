@@ -274,12 +274,11 @@ export default function RideForm({ kind }: Props) {
             : undefined,
     );
     const trip = tripState.status === "done" ? tripState.trip : null;
-    // The task length the helper availability is checked for: all the driving plus the
-    // time at the destination (the backend rounds it up to 30 min)
-    const tripMinutes = trip && Math.ceil(trip.taskMinutes);
     // Over 9 h or more than one day: an admin prices it and assigns the helper, so any
-    // time can be picked rather than only times a helper is free
-    const needsAdmin = trip !== null && (isMultiDay || (tripMinutes ?? 0) > MAX_TASK_MINUTES);
+    // time can be picked rather than only times a helper is free. The 9 h is the whole
+    // job window, base to base on the 30 min grid (as the backend's quote checks it):
+    // leaving base off the half hour can add up to 30 min to the driving and service time
+    const needsAdmin = trip !== null && (isMultiDay || trip.jobMinutes > MAX_TASK_MINUTES);
     // What helper availability is checked for, unrounded so it's the same window saving
     // the booking checks: the whole job, from leaving base leadMinutes before the pickup
     const taskMinutes = trip && !needsAdmin ? trip.taskMinutes : undefined;
