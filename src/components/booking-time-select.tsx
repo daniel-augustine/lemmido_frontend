@@ -11,12 +11,15 @@ type Props = {
     date: string | undefined;
     // Task length (service + travel) in minutes, or undefined until it's known
     taskMinutes: number | undefined;
+    // How long before the pickup the helper leaves base, in minutes: a time is only
+    // offered when a helper is free for the whole job, base to base, as saving it checks
+    leadMinutes?: number;
     // What to show while there's no task length, e.g. what to fill in first
     taskHint?: string;
     // The job needs an admin's approval, who also assigns the helper: offer every
     // time outside the notice period, without checking helpers
     anyTime?: boolean;
-    // With anyTime: the HH:MM times to offer instead of every half hour
+    // With anyTime: the HH:MM times to offer instead of every hour
     slotTimes?: string[];
     // A dropdown, or a grid of buttons (one radio per time)
     variant?: "select" | "chips";
@@ -29,8 +32,8 @@ const input = { padding: 8, border: "1px solid #ccc", borderRadius: 6, font: "in
 
 type Loaded = { key: string; times: string[] } | { key: string; error: true };
 
-// Every start time on the :00/:30 grid (R1): 00:00, 00:30 … 23:30
-const SLOT_TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+// Every pickup time, one hour apart: 00:00, 01:00 … 23:00
+const SLOT_TIMES = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
 
 // 14:30 as 02:30 PM
 function to12Hour(time: string) {
@@ -47,8 +50,13 @@ const chipGrid = {
     padding: 2,
 } as const;
 
-function TimeChips({ name, times, accentColor }: { name: string; times: string[]; accentColor: string }) {
-    const [picked, setPicked] = useState<string | null>(null);
+function TimeChips({ name, times, accentColor, picked, onPick }: {
+    name: string;
+    times: string[];
+    accentColor: string;
+    picked: string | null;
+    onPick: (time: string) => void;
+}) {
     return (
         <div role="radiogroup" style={chipGrid}>
             {times.map((time, i) => {
@@ -76,7 +84,7 @@ function TimeChips({ name, times, accentColor }: { name: string; times: string[]
                             // One required radio is enough for the group
                             required={i === 0}
                             checked={on}
-                            onChange={() => setPicked(time)}
+                            onChange={() => onPick(time)}
                             style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
                         />
                         {to12Hour(time)}
@@ -104,14 +112,18 @@ export default function BookingTimeSelect({
     name,
     date,
     taskMinutes,
+    leadMinutes = 0,
     taskHint = "Enter the service hours first.",
     anyTime = false,
     slotTimes = SLOT_TIMES,
     variant = "select",
     accentColor = "#1a73e8",
 }: Props) {
-    const key = date && taskMinutes && !anyTime ? `date=${date}&taskMinutes=${taskMinutes}` : undefined;
+    const key = date && taskMinutes && !anyTime ? `date=${date}&taskMinutes=${taskMinutes}&leadMinutes=${leadMinutes}` : undefined;
     const [loaded, setLoaded] = useState<Loaded | null>(null);
+    // The picked time. It stays picked when the list reloads (e.g. a later step changes
+    // the trip) as long as it's still offered, so it isn't silently lost before submit.
+    const [picked, setPicked] = useState<string | null>(null);
 
     useEffect(() => {
         if (!key) return;
@@ -130,6 +142,9 @@ export default function BookingTimeSelect({
     // Times loaded for an earlier day or task length don't apply any more
     const current = key && loaded?.key === key ? loaded : null;
     const times = anyTime && date ? timesAfterNotice(date, slotTimes) : current && "times" in current ? current.times : [];
+    // While the list for a new task length loads, the picked time is kept as it was
+    const reloading = Boolean(key && !current && picked);
+    const chosen = picked && (reloading || times.includes(picked)) ? picked : null;
 
     let hint: string | null = null;
     if (!date) hint = "Pick a day first.";
@@ -139,14 +154,15 @@ export default function BookingTimeSelect({
     else if ("error" in current) hint = "Couldn't load the free times. Please try again.";
     else if (times.length === 0) hint = "No helper is free that day for this long. Please pick another day.";
 
-    // The key resets the choice when the list changes, so a time that's gone can't stay picked
-    const listKey = anyTime ? `any ${date}` : key;
+    // Keeps the picked time in the form while its list reloads
+    const keptWhileReloading = reloading && chosen ? <input type="hidden" name={name} value={chosen}/> : null;
 
     if (variant === "chips") {
         return (
             <div role="group" aria-label={`${label} (IST)`} style={{ ...field, gap: 12 }}>
                 <span style={{ fontSize: 17, fontWeight: 500 }}>{label} (IST)</span>
-                {times.length > 0 && <TimeChips key={listKey} name={name} times={times} accentColor={accentColor}/>}
+                {times.length > 0 && <TimeChips name={name} times={times} accentColor={accentColor} picked={chosen} onPick={setPicked}/>}
+                {keptWhileReloading}
                 {hint && <span style={{ fontSize: 14, color: "#555" }}>{hint}</span>}
             </div>
         );
@@ -155,7 +171,15 @@ export default function BookingTimeSelect({
     return (
         <label style={field}>
             {label} (India time)
-            <select key={listKey} name={name} required disabled={times.length === 0} defaultValue="" style={input}>
+            {keptWhileReloading}
+            <select
+                name={reloading ? undefined : name}
+                required={!reloading}
+                disabled={times.length === 0}
+                value={chosen ?? ""}
+                onChange={(event) => setPicked(event.target.value || null)}
+                style={input}
+            >
                 <option value="" disabled>
                     {times.length > 0 ? "Pick a time" : "—"}
                 </option>

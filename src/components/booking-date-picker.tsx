@@ -20,6 +20,9 @@ type Props = {
           // Task length (service + travel) in minutes. When set, days with no free helper
           // for a task this long can't be picked either
           taskMinutes?: number;
+          // How long before the pickup the helper leaves base, in minutes, so the free
+          // helper is checked for the whole job, base to base, as saving it does
+          leadMinutes?: number;
           // Called with the picked day as YYYY-MM-DD, or undefined when cleared
           onChange?: (day: string | undefined) => void;
           // Fills the picked day and shades the days after it, this many days in all
@@ -90,11 +93,14 @@ function useFullDates(from: string | undefined, to: string | undefined) {
     return useDateList(from && to ? `/bookings/full-dates?from=${from}&to=${to}` : undefined, "fullDates", "fully booked dates");
 }
 
-// YYYY-MM-DD days from `from` to `to` with no start time when any helper is free
-// for a task of `taskMinutes`. Empty without a task length, until loaded, or if loading fails.
-function useUnavailableDates(from: string | undefined, to: string | undefined, taskMinutes: number | undefined) {
+// YYYY-MM-DD days from `from` to `to` with no pickup time when any helper is free
+// for a task of `taskMinutes` that leaves base `leadMinutes` before the pickup.
+// Empty without a task length, until loaded, or if loading fails.
+function useUnavailableDates(from: string | undefined, to: string | undefined, taskMinutes: number | undefined, leadMinutes = 0) {
     return useDateList(
-        from && to && taskMinutes ? `/bookings/unavailable-dates?from=${from}&to=${to}&taskMinutes=${taskMinutes}` : undefined,
+        from && to && taskMinutes
+            ? `/bookings/unavailable-dates?from=${from}&to=${to}&taskMinutes=${taskMinutes}&leadMinutes=${leadMinutes}`
+            : undefined,
         "unavailableDates",
         "dates with no free helper",
     );
@@ -131,7 +137,8 @@ export default function BookingDatePicker(props: Props) {
     const lastDayValue = lastDay && toDateInputValue(lastDay);
     const fullDates = useFullDates(earliest, lastDayValue);
     const taskMinutes = props.mode === "range" ? undefined : props.taskMinutes;
-    const unavailableDates = useUnavailableDates(earliest, lastDayValue, taskMinutes);
+    const leadMinutes = props.mode === "range" ? undefined : props.leadMinutes;
+    const unavailableDates = useUnavailableDates(earliest, lastDayValue, taskMinutes, leadMinutes);
     const [day, setDay] = useState<Date | undefined>();
     const [range, setRange] = useState<DateRange | undefined>();
 

@@ -35,11 +35,16 @@ export type Quote =
 // The job's trip from POST /bookings/trip: Base → From → To → Base, or on a
 // round trip Base → From → To → From → Base
 export type Trip = {
+    // Every driving leg in order; the first and last are to and from our base
+    legs: { distanceMeters: number; durationSeconds: number }[];
     distanceKm: number;
     driveMinutes: number;
     leaveBaseMinutes: number;
     // Driving plus the time at the destination: what helper availability is checked for
     taskMinutes: number;
+    // How long the job keeps the helper busy, base to base, on the 30 min grid:
+    // what the 9 h limit is checked against
+    jobMinutes: number;
     // What was priced: a driver in the customer's vehicle is always a round trip,
     // and a one-way driver doesn't wait
     roundTrip: boolean;
