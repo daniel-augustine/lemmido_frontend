@@ -11,21 +11,6 @@ import styles from "./landing.module.css";
 // The state codes mean the sign-in cookie was lost or too old.
 const SESSION_EXPIRED = ["state_mismatch", "state_invalid", "state_not_found"];
 
-function signIn() {
-    authClient.signIn.social({ provider: "cognito", callbackURL: "/" });
-}
-
-// Same flow as sign in (better-auth sets the state cookie and handles the callback),
-// but opens Cognito's /signup page instead of /oauth2/authorize. Both take the same
-// query parameters, and after the account is created Cognito returns to our callback.
-async function signUp() {
-    const { data } = await authClient.signIn.social({ provider: "cognito", callbackURL: "/", disableRedirect: true });
-    if (!data?.url) return;
-    const url = new URL(data.url);
-    url.pathname = "/signup";
-    window.location.href = url.toString();
-}
-
 // "Anu Thomas" → "AT", for the avatar
 function initials(name: string) {
     return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("");
@@ -114,12 +99,12 @@ export default function AccountMenu() {
                         </>
                     ) : (
                         <>
-                            <button type="button" role="menuitem" className={`${styles.menuItem} ${styles.menuPrimary}`} onClick={signIn}>
+                            <Link href="/login" role="menuitem" className={`${styles.menuItem} ${styles.menuPrimary}`} onClick={() => setOpen(false)}>
                                 Sign in
-                            </button>
-                            <button type="button" role="menuitem" className={styles.menuItem} onClick={signUp}>
+                            </Link>
+                            <Link href="/signup" role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
                                 Create an account
-                            </button>
+                            </Link>
                         </>
                     )}
                 </div>

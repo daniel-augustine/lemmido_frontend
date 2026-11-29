@@ -49,9 +49,32 @@ export const auth = betterAuth({
       domain: process.env.COGNITO_DOMAIN!,
       region: process.env.COGNITO_REGION!,
       userPoolId: process.env.COGNITO_USER_POOL_ID!,
+      // better-auth only reads `name`, `given_name` and `username`, but Cognito's ID
+      // token calls the username `cognito:username`, so users without a name
+      // attribute were saved with an empty name. Fall back further here.
+      mapProfileToUser: (profile) => ({ name: cognitoName(profile) }),
+      // The app has no way to edit the name, so keep it in step with Cognito
+      // (this also fills in names saved empty before the fallback existed)
+      overrideUserInfoOnSignIn: true,
     },
   },
 });
+
+// The best display name in a Cognito ID token: the name attribute, else first +
+// last name, else a real username (not a UUID or a federated "google_123…" id),
+// else the part of the email before the @
+function cognitoName(profile: Record<string, unknown>): string {
+  const str = (key: string) => (typeof profile[key] === "string" ? (profile[key] as string).trim() : "");
+  const full = [str("given_name"), str("family_name")].filter(Boolean).join(" ");
+  const username = str("cognito:username");
+  const realUsername =
+    username &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(username) &&
+    !/^(google|facebook|signinwithapple|loginwithamazon)_/i.test(username)
+      ? username
+      : "";
+  return str("name") || full || realUsername || str("email").split("@")[0] || "";
+}
 
 // better-auth logs mismatches itself, but when the schema check throws anything
 // else (bad connection, missing table, introspection failure) it only prints a

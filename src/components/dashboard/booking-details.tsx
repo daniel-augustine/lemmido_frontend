@@ -249,9 +249,9 @@ export default function BookingDetails({ bookingId }: { bookingId: string }) {
         return (
             <div className={styles.shell}>
                 <p className={styles.muted}>Please sign in to see this booking.</p>
-                <button type="button" className={styles.btnRed} onClick={() => authClient.signIn.social({ provider: "cognito", callbackURL: `/dashboard/bookings/${bookingId}` })}>
+                <Link href={`/login?callbackURL=${encodeURIComponent(`/dashboard/bookings/${bookingId}`)}`} className={styles.btnRed}>
                     Sign in
-                </button>
+                </Link>
             </div>
         );
     }

@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { authClient } from "../../lib/auth-client";
 import AccountMenu from "./account-menu";
 import { Phone, WhatsApp, socials } from "./icons";
 import styles from "./landing.module.css";
@@ -20,6 +21,9 @@ const navLinks = [
 
 export default function SiteHeader() {
     const [menuOpen, setMenuOpen] = useState(false);
+    // The dashboard is only for signed-in users, so its link only shows for them
+    const { data: session } = authClient.useSession();
+    const links = session ? [...navLinks, { href: "/dashboard", label: "Dashboard" }] : navLinks;
 
     return (
         <header className={styles.header}>
@@ -61,7 +65,7 @@ export default function SiteHeader() {
                     </button>
                     <div className={`${styles.navMenu} ${menuOpen ? styles.navMenuOpen : ""}`}>
                         <ul className={styles.navLinks}>
-                            {navLinks.map((link, i) => (
+                            {links.map((link, i) => (
                                 <li key={link.href}>
                                     <Link
                                         href={link.href}

@@ -369,9 +369,9 @@ export default function Dashboard() {
                 <div className={styles.signedOut}>
                     <h1>Your Lemmido dashboard</h1>
                     <p>Sign in to see your bookings, payments and profile.</p>
-                    <button type="button" className={styles.btnRed} onClick={() => authClient.signIn.social({ provider: "cognito", callbackURL: "/dashboard" })}>
+                    <Link href="/login?callbackURL=/dashboard" className={styles.btnRed}>
                         Sign in <ArrowRight size={12}/>
-                    </button>
+                    </Link>
                 </div>
             </div>
         );
