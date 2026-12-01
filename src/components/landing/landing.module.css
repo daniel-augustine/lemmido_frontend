@@ -65,7 +65,7 @@
 
 .eyebrow {
     font-family: var(--font-script), "Dancing Script", cursive;
-    font-size: 15px;
+    font-size: 18px;
     color: var(--red);
     margin-bottom: 4px;
 }
@@ -604,10 +604,36 @@
     display: flex;
     flex-direction: column;
     width: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
-    padding: 6px 6px 12px;
+    padding: 6px 6px 8px;
     border-radius: 14px;
     background: #fff;
     box-shadow: var(--card-shadow);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Lifted and filled with the purple-to-pink gradient when pointed at, or when its
+   button has keyboard focus */
+.serviceCard:hover,
+.serviceCard:focus-within {
+    transform: translateY(-8px);
+    background: linear-gradient(170deg, #f7e4f4 0%, #fdd3f8 100%);
+    box-shadow: 0 14px 30px rgba(135, 46, 124, 0.16);
+}
+
+.serviceCard:hover p,
+.serviceCard:focus-within p {
+    color: rgba(60, 10, 55, 0.75);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .serviceCard {
+        transition: none;
+    }
+
+    .serviceCard:hover,
+    .serviceCard:focus-within {
+        transform: none;
+    }
 }
 
 .serviceImage {
@@ -625,33 +651,48 @@
     margin: 10px 4px 4px;
     font-size: 14px;
     font-weight: 500;
+    line-height: 1.25;
 }
 
 .serviceCard p {
     flex: 1;
     margin: 0 4px;
     font-size: 11px;
-    line-height: 1.5;
+    line-height: 1.6;
     color: var(--body);
 }
 
-.servicePrice {
+/* "Book a Driver →": full width at the foot of the card */
+.serviceButton {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    margin: 10px 4px 0;
-    font-size: 10.5px;
-    font-weight: 500;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    margin-top: 12px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
 }
 
-.servicePrice strong {
-    font-size: 17px;
-    font-weight: 500;
+/* A touch lighter on hover, rather than darker */
+.serviceButton:hover {
+    background: color-mix(in srgb, var(--red) 88%, white);
 }
 
-.servicePrice .circleButton {
-    width: 28px;
-    height: 28px;
+.serviceButton:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 2px;
+}
+
+.serviceButton svg {
+    flex: none;
 }
 
 .features {
@@ -1017,6 +1058,11 @@
 /* Desktop */
 
 @media (min-width: 960px) {
+    .eyebrow {
+        font-size: 24px;
+        margin-bottom: 8px;
+    }
+
     .h2 {
         font-size: 34px;
     }
@@ -1141,16 +1187,18 @@
     }
 
     .serviceCard {
-        padding: 8px 8px 16px;
+        padding: 10px 10px 12px;
+        border-radius: 16px;
     }
 
     .serviceImage {
         height: 150px;
+        border-radius: 10px;
     }
 
     .serviceCard h3 {
-        margin: 14px 6px 6px;
-        font-size: 17px;
+        margin: 16px 6px 8px;
+        font-size: 18px;
     }
 
     .serviceCard p {
@@ -1158,18 +1206,12 @@
         font-size: 13px;
     }
 
-    .servicePrice {
-        margin: 16px 6px 0;
+    .serviceButton {
+        min-height: 42px;
+        margin-top: 20px;
+        gap: 5px;
+        padding: 6px;
         font-size: 12px;
-    }
-
-    .servicePrice strong {
-        font-size: 24px;
-    }
-
-    .servicePrice .circleButton {
-        width: 36px;
-        height: 36px;
     }
 
     .circleButton,

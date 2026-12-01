@@ -8,7 +8,7 @@
 }
 
 .h2 {
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 700;
     line-height: 1.25;
     color: var(--ink);
@@ -17,7 +17,7 @@
 .lead {
     margin-top: 4px !important;
     color: var(--body);
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .error {
@@ -365,26 +365,30 @@
     border: none;
 }
 
+/* Section titles, labels and inputs follow the booking wizard's sizes
+   (ride-form/booking-wizard.module.css): 17px titles, 12.5px labels, 13.65px text */
 .extrasTitle {
     padding: 0;
-    margin-bottom: 10px;
+    margin-bottom: 9px;
     font-size: 17px;
-    font-weight: 600;
-    color: var(--ink);
+    font-weight: 500;
+    line-height: 24px;
+    color: #141414;
 }
 
 .extrasRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px 40px;
+    gap: 10px 50px;
 }
 
 .check {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 15px;
-    color: var(--muted);
+    font-size: 13.65px;
+    line-height: 18px;
+    color: #757575;
     cursor: pointer;
 }
 
@@ -393,8 +397,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: 21px;
+    height: 21px;
     margin: 0;
     border: 1px solid #b6b6b6;
     border-radius: 4px;
@@ -433,8 +437,10 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    font-size: 14px;
-    color: var(--body);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 18px;
+    color: #757575;
 }
 
 .descriptionCount {
@@ -445,13 +451,13 @@
 .description textarea {
     width: 100%;
     min-height: 92px;
-    padding: 10px 14px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    padding: 10px 13px;
+    border: 1px solid #cdcdcd;
+    border-radius: 8px;
     background: #fff;
     font: inherit;
-    font-size: 14px;
-    color: var(--ink);
+    font-size: 13.65px;
+    color: #141414;
     resize: vertical;
 }
 
@@ -472,8 +478,9 @@
 .formHeading {
     margin-top: 12px !important;
     font-size: 17px;
-    font-weight: 600;
-    color: var(--ink);
+    font-weight: 500;
+    line-height: 24px;
+    color: #141414;
 }
 
 /* The wizard's banner sits under a step heading; here it follows the form's own gap */
@@ -509,8 +516,9 @@
 
 .counterLabel {
     display: block;
-    font-size: 14px;
-    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #141414;
 }
 
 .counterHint {
@@ -612,7 +620,7 @@
 }
 
 .summaryBody .h2 {
-    font-size: 20px;
+    font-size: 18px;
 }
 
 .summaryText {

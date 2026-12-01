@@ -1,4 +1,4 @@
-/* Booking wizard (Figma "Section 10"), scaled to about 80%. A 760px card, stacking below 760px. */
+/* Booking wizard (Figma "Section 10"): an 845px card, stacking below 760px. */
 
 .page {
     --red: #872e7c;
@@ -24,9 +24,9 @@
 
 .card {
     position: relative;
-    max-width: 760px;
+    max-width: 845px;
     margin: 0 auto;
-    padding: 20px 30px 26px;
+    padding: 20px 38px 56px;
     overflow: hidden;
     border-radius: 24px;
     background: #fff;
@@ -57,7 +57,7 @@
 .stepper {
     display: grid;
     grid-template-columns: repeat(var(--steps, 6), 1fr);
-    margin: 22px -30px 0;
+    margin: 22px -38px 0;
     padding: 0 8px;
     list-style: none;
 }
@@ -108,6 +108,36 @@
     color: var(--red);
 }
 
+/* A completed step you can go back to: the circle and its label, as one button */
+.stepButton {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: inherit;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.stepButton:hover .stepCircle {
+    filter: brightness(0.92);
+}
+
+.stepButton:hover {
+    text-decoration: underline;
+}
+
+.stepButton:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
 .stepCurrent .stepCircle {
     background: var(--red);
     color: #fff;
@@ -115,43 +145,70 @@
 
 /* Step body */
 
+/* The design's column: 56px from the step tracker to the heading */
 .body {
     min-height: 340px;
-    margin-top: 34px;
+    margin-top: 56px;
 }
 
 .heading {
     margin: 0;
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 600;
     line-height: 1.15;
     color: var(--text);
 }
 
-.count {
-    margin-left: 6px;
+/* Above each step's heading: "□ Driver · Step 2 of 6" */
+.stepHead {
+    display: flex;
+    flex-direction: column;
+}
+
+.service {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 0 6px;
     font-size: 16px;
+    font-weight: 500;
     color: var(--red);
-    white-space: nowrap;
+}
+
+/* The count, in grey after the purple service name */
+.stepOf {
+    font-weight: 400;
+    color: var(--grey);
+    white-space: pre;
+}
+
+/* The service's icon before its name */
+.serviceMark {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-right: 7px;
 }
 
 .lead {
-    margin: 8px 0 0;
-    font-size: 16px;
-    line-height: 24px;
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 21px;
     color: var(--muted);
 }
 
 .columns {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 16px 32px;
-    margin-top: 16px;
+    gap: 20px 31px;
+    margin-top: 20px;
 }
 
 /* Step 1: more room for the form, the illustration needs less */
 .columnsWide {
-    grid-template-columns: minmax(0, 1fr) 230px;
+    grid-template-columns: minmax(0, 506px) minmax(0, 1fr);
+    /* Tall enough that the buttons below clear the doodle (330px down the card) */
+    min-height: 370px;
 }
 
 /* Property form: two equal columns whose rows line up, the map beside the details */
@@ -159,8 +216,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
-    gap: 20px 32px;
-    margin-top: 16px;
+    gap: 16.5px 31px;
+    margin-top: 20px;
 }
 
 /* Stacked fields here, so .field's row sizing (220px basis) mustn't become a height */
@@ -176,10 +233,10 @@
 
 /* A label outside a .field that should look like one */
 .fieldLabel {
-    font-size: 14px;
+    font-size: 12.5px;
     font-weight: 500;
-    line-height: 24px;
-    color: var(--muted);
+    line-height: 18px;
+    color: var(--grey);
 }
 
 /* Step 3: the calendar takes what it needs, the times get the rest */
@@ -187,10 +244,12 @@
     grid-template-columns: auto minmax(0, 1fr);
 }
 
+/* Fields 16px apart; a section title starts a new section 19px down, 8px above
+   its first field (the Figma spacing at 95%) */
 .stack {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 16.5px;
 }
 
 .sectionTitle {
@@ -198,7 +257,20 @@
     font-size: 17px;
     font-weight: 500;
     line-height: 24px;
-    color: #000;
+    color: #141414;
+}
+
+.stack > .sectionTitle {
+    margin: 3px 0 -8px;
+}
+
+.stack > .sectionTitle:first-child {
+    margin-top: 0;
+}
+
+/* .field's 220px basis is for sharing a row; stacked, it would become a height */
+.stack > .field {
+    flex: none;
 }
 
 /* Step 1: who it's for */
@@ -206,7 +278,7 @@
 .whoRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
+    gap: 16.5px;
 }
 
 .whoCard {
@@ -215,16 +287,16 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-width: 112px;
-    height: 80px;
-    padding: 0 16px;
+    min-width: 113px;
+    height: 82px;
+    padding: 0 20px;
     border: 1px solid var(--stroke);
-    border-radius: 14px;
-    background: #fefdfe;
-    font-size: 14px;
+    border-radius: 13px;
+    background: #fff;
+    font-size: 12.5px;
     font-weight: 600;
-    line-height: 22px;
-    color: var(--muted);
+    line-height: 18px;
+    color: var(--grey);
     cursor: pointer;
 }
 
@@ -235,7 +307,7 @@
 
 .whoCard:has(input:checked) {
     border-color: rgba(135, 46, 124, 0.52);
-    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.25));
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.25);
 }
 
 .whoCard:has(input:focus-visible) {
@@ -252,15 +324,34 @@
     mask: var(--icon) center / contain no-repeat;
 }
 
+.whoCard .maskIcon {
+    width: 26px;
+    height: 26px;
+    background: var(--grey);
+}
+
 .whoCard:has(input:checked) .maskIcon {
     background: var(--red);
 }
 
+/* Step 1's picture: 330px from the top of the card (y = 330 in the design), running
+   off its right edge. Placed on the card, so the form above can't move it; its grid
+   column stays empty to keep the room beside the details. */
 .illustration {
-    position: relative;
-    align-self: end;
-    height: 240px;
-    margin: 0 -30px -26px 0;
+    position: absolute;
+    top: 330px;
+    right: 0;
+    width: 263px;
+    height: 270px;
+}
+
+/* The driver doodle comes with its own blobs */
+.doodle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
 }
 
 .blob1,
@@ -296,7 +387,7 @@
 .fieldRow {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: 16.5px;
 }
 
 .field {
@@ -304,10 +395,10 @@
     flex: 1 1 220px;
     flex-direction: column;
     gap: 2px;
-    font-size: 14px;
+    font-size: 12.5px;
     font-weight: 500;
-    line-height: 24px;
-    color: var(--muted);
+    line-height: 18px;
+    color: var(--grey);
 }
 
 .req {
@@ -337,25 +428,26 @@
 
 .input,
 .select {
-    height: 46px;
-    padding: 0 14px;
-    border: 1px solid var(--input-stroke);
+    height: 45px;
+    padding: 0 11px;
+    border: 1px solid #cdcdcd;
     border-radius: 8px;
     background: #fff;
     font: inherit;
-    font-size: 15px;
+    font-size: 13.65px;
     font-weight: 400;
-    color: var(--text);
+    line-height: 18px;
+    color: #141414;
 }
 
 .select {
-    padding-right: 40px;
+    padding-right: 38px;
     appearance: none;
-    background: #fff url("/booking/chevron-down.svg") right 12px center / 24px no-repeat;
+    background: #fff url("/booking/chevron-down.svg") right 11px center / 24px no-repeat;
 }
 
 .input::placeholder {
-    color: rgba(179, 179, 179, 0.65);
+    color: #cdcdcd;
 }
 
 .input:focus,
@@ -367,31 +459,31 @@
 
 .phone {
     display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: 89px minmax(0, 1fr);
+    gap: 13.5px;
 }
 
 .radioGroup {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 15px;
     margin: 0;
     padding: 0;
     border: none;
-    font-size: 14px;
+    font-size: 12.5px;
     font-weight: 500;
-    line-height: 24px;
-    color: rgba(26, 7, 16, 0.65);
+    line-height: 18px;
+    color: #141414;
 }
 
 .radioGroup legend {
     padding: 0;
-    margin-bottom: 12px;
+    margin-bottom: 15px;
 }
 
 .radios {
     display: flex;
-    gap: 16px;
+    gap: 8px;
 }
 
 .radio {
@@ -399,7 +491,7 @@
     align-items: center;
     gap: 8px;
     font-weight: 400;
-    color: var(--text);
+    color: #141414;
     cursor: pointer;
 }
 
@@ -407,11 +499,11 @@
     appearance: none;
     display: grid;
     place-items: center;
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     margin: 0;
     border-radius: 12px;
-    background: rgba(135, 46, 124, 0.16);
+    background: #ffc5f7;
     cursor: pointer;
 }
 
@@ -421,8 +513,8 @@
 
 .radio input:checked::after {
     content: "";
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: #fff;
 }
@@ -433,14 +525,14 @@
 }
 
 .textarea {
-    min-height: 80px;
-    padding: 10px 14px;
-    border: 1px solid var(--input-stroke);
+    min-height: 78px;
+    padding: 10px 13px;
+    border: 1px solid #cdcdcd;
     border-radius: 8px;
     font: inherit;
-    font-size: 15px;
+    font-size: 13.65px;
     font-weight: 400;
-    color: var(--text);
+    color: #141414;
     resize: vertical;
 }
 
@@ -507,8 +599,9 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 14px;
-    color: var(--muted);
+    font-size: 13.65px;
+    line-height: 18px;
+    color: var(--grey);
     cursor: pointer;
 }
 
@@ -517,8 +610,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: 21px;
+    height: 21px;
     margin: 0;
     border: 1px solid #b6b6b6;
     border-radius: 4px;
@@ -533,8 +626,8 @@
 
 .check input:checked::after {
     content: "";
-    width: 6px;
-    height: 10px;
+    width: 5px;
+    height: 8px;
     margin-top: -2px;
     border: solid #fff;
     border-width: 0 2px 2px 0;
@@ -710,7 +803,7 @@
 }
 
 .extras .check {
-    font-size: 15px;
+    font-size: 13.65px;
 }
 
 .days {
@@ -775,27 +868,32 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    margin-top: 24px;
+    margin-top: 34px;
+    /* In front of the step 1 doodle, which can reach down beside the buttons */
+    position: relative;
+    z-index: 1;
 }
 
 .btnBack,
 .btnNext {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 18px 10px 20px;
+    gap: 10px;
+    height: 40px;
+    padding: 10px 20px 10px 22px;
     border-radius: 999px;
     font: inherit;
-    font-size: 14px;
+    font-size: 13.65px;
+    line-height: 16px;
     text-decoration: none;
     cursor: pointer;
 }
 
 .btnBack {
-    border: 1px solid #c5c5c5;
+    border: 1px solid #cdcdcd;
     background: #fff;
     font-weight: 500;
-    color: #000;
+    color: #141414;
 }
 
 .btnBack img {
@@ -856,12 +954,12 @@
     }
 
     .heading {
-        font-size: 26px;
+        font-size: 22px;
     }
 
     .lead {
-        font-size: 16px;
-        line-height: 24px;
+        font-size: 14px;
+        line-height: 21px;
     }
 
     .columns {
@@ -876,7 +974,7 @@
         flex: 1 1 100px;
         min-width: 0;
         padding: 0 8px;
-        font-size: 14px;
+        font-size: 12.5px;
     }
 
     .vehicleCard {
@@ -884,46 +982,87 @@
     }
 }
 
-/* Step 5: review (Figma 444:505) — detail cards on the left, price panel on the right */
+/* Step 5: review (Figma frame 2147236568) — the Details card and the Price Details
+   card side by side, 15px apart, the same height */
+
+/* 12px from the title to the line under it, 24px down to the cards */
+.body[data-step="review"] .lead {
+    margin-top: 12px;
+}
 
 .reviewGrid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px;
-    align-items: start;
-    margin-top: 16px;
+    gap: 15px;
+    align-items: stretch;
+    margin-top: 24px;
 }
 
-.reviewCard {
-    padding: 12px 14px;
+.reviewColumn {
+    display: flex;
+    flex-direction: column;
+}
+
+.reviewColumn .detailsCard {
+    flex: 1;
+}
+
+.body[data-step="review"] .footer {
+    margin-top: 40px;
+}
+
+.detailsCard,
+.priceCard {
     border-radius: 8px;
     background: #fff;
+}
+
+.reviewGrid .detailsCard,
+.reviewGrid .priceCard {
+    min-height: 512px;
+}
+
+.detailsCard {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px 13px 19px;
     box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.25);
+}
+
+/* Card titles: 13px to the line under them */
+.detailsCard > h2,
+.priceCard > h2 {
+    margin: 0;
+    padding-bottom: 13px;
+    border-bottom: 1px solid #cdcdcd;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 28px;
+    color: #141414;
+}
+
+.detailsCard > h2 {
+    margin-bottom: 9px;
+}
+
+/* Each part 20px below the one before */
+.reviewSection + .reviewSection {
+    margin-top: 20px;
 }
 
 .reviewHead {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-.reviewHead h2 {
-    flex: 1;
+.reviewHead h3 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 24px;
-    color: #000;
-}
-
-.reviewIcon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: rgba(135, 46, 124, 0.19);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 28px;
+    color: var(--grey);
 }
 
 .editLink {
@@ -931,8 +1070,9 @@
     border: none;
     background: none;
     font: inherit;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
+    line-height: 28px;
     color: #0073d6;
     cursor: pointer;
 }
@@ -944,103 +1084,226 @@
 .reviewBody {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding-left: 50px;
-    font-size: 14px;
+    gap: 8px;
+    margin-top: 5px;
+    font-size: 15px;
     line-height: 20px;
-    color: #2b2b2b;
+    color: #141414;
 }
 
 .reviewMuted {
-    font-size: 13px;
+    font-size: 13.5px;
+    line-height: 18px;
     color: var(--grey);
+}
+
+/* Pickup and destination: an outline pin and a red pin, joined by a dashed line */
+.route {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.route li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 23px;
+}
+
+.route li::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 0;
+    width: 14px;
+    height: 18px;
+    background: center / contain no-repeat;
+}
+
+/* As specific as the rule above, whose background shorthand would reset the image */
+.route li.routeFrom::before {
+    background-image: url("/booking/pin-pickup.svg");
+}
+
+.route li.routeTo::before {
+    background-image: url("/booking/pin-drop.svg");
+}
+
+/* Lines under the route start where the place names do */
+.afterPin {
+    padding-left: 23px;
+}
+
+/* The dashed line from under the pickup pin down to the destination pin */
+.routeFrom::after {
+    content: "";
+    position: absolute;
+    top: 24px;
+    bottom: -21px;
+    left: 6.5px;
+    border-left: 1px dashed #a5a5a5;
+}
+
+.placeName {
+    font-size: 15px;
+    line-height: 24px;
+    color: #141414;
+}
+
+.placeAddress {
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 18px;
+    color: var(--grey);
+}
+
+/* The date beside a calendar in a 32px pink circle, 9px apart */
+.dateRow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    line-height: 28px;
+}
+
+.dateBadge {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #ffc5f7;
+}
+
+.dateBadge img,
+.dateBadge svg {
+    width: 16px;
+    height: 16px;
+}
+
+.dateBadge svg {
+    color: var(--red);
+}
+
+/* Lines under a badge row start where its text does (32px badge + 9px gap) */
+.afterBadge {
+    padding-left: 41px;
+}
+
+.reviewNotes {
+    flex: none;
+    margin-top: auto;
+    padding-top: 20px;
 }
 
 .priceCard {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 16px;
-    border-radius: 8px;
-    background: #fff;
+    gap: 14px;
+    padding: 14px 16px 27px 20px;
     box-shadow: inset 0 0 2.8px rgba(0, 0, 0, 0.25);
 }
 
-.priceCard h2 {
-    margin: 0;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #c5c5c5;
-    font-size: 17px;
-    font-weight: 500;
-    color: #000;
+.priceCard > h2 {
+    padding-bottom: 0;
+    border-bottom: none;
 }
 
+/* The lines above and below the price rows */
 .priceRows {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 15px;
     margin: 0;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #c5c5c5;
-    font-size: 13px;
+    padding: 14px 0;
+    border-top: 1px solid #cdcdcd;
+    border-bottom: 1px solid #cdcdcd;
+    font-size: 15px;
+    line-height: 24px;
 }
 
 .priceRows div {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
 }
 
 .priceRows dt {
     font-weight: 500;
-    color: #8b8b8b;
+    color: var(--grey);
 }
 
 .priceRows dt small {
-    margin-left: 8px;
-    font-size: 11px;
+    margin-left: 6px;
+    font-size: 12.5px;
     color: rgba(117, 117, 117, 0.84);
 }
 
 .priceRows dd {
     margin: 0;
     font-weight: 600;
-    color: #000;
+    color: #141414;
     white-space: nowrap;
 }
 
+/* The total on a pink bar */
 .total {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 10px;
+    gap: 12px;
+    padding: 10px;
     border-radius: 8px;
-    background: #f3e4f1;
-    font-size: 17px;
-    color: #000;
+    background: #ffc5f7;
+    font-size: 20px;
+    line-height: 28px;
+    color: #141414;
 }
 
 .total span {
     font-weight: 500;
 }
 
+.total strong {
+    font-weight: 700;
+}
+
+/* An admin's quote isn't known yet: the amount is greyed out */
+.totalPending {
+    font-size: 16px;
+    color: #626262;
+}
+
 .approval {
     margin: 0;
-    padding: 8px 10px;
+    padding: 10px 16px;
     border-radius: 8px;
     background: rgba(255, 216, 141, 0.4);
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 500;
-    line-height: 18px;
+    line-height: 19px;
     color: #cc8804;
 }
 
+.priceCard .btnNext {
+    height: 46px;
+    padding: 13px 22px 13px 24px;
+    font-size: 16px;
+    line-height: 19px;
+}
+
 .payNote {
-    margin: -4px 0 0;
-    font-size: 10px;
+    margin: 0;
+    font-size: 11px;
     font-weight: 500;
-    color: rgba(117, 117, 117, 0.84);
+    line-height: 14px;
+    color: var(--grey);
 }
 
 @media (max-width: 760px) {

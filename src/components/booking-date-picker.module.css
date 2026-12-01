@@ -1,3 +1,53 @@
+/* The calendar's days: dark when they can be picked, grey when they can't, and the
+   picked day a filled circle in the accent colour with white text. */
+
+.calendar :global(.rdp-day_button) {
+    border: none;
+    border-radius: 50%;
+    font-weight: 400;
+    color: rgba(26, 7, 16, 0.9);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.calendar :global(.rdp-day:not(.rdp-disabled):not(.rdp-selected) .rdp-day_button:hover) {
+    background: var(--rdp-accent-background-color);
+}
+
+.calendar :global(.rdp-disabled) {
+    opacity: 1;
+}
+
+.calendar :global(.rdp-disabled .rdp-day_button) {
+    color: #9a9a9a;
+}
+
+/* Today stays a plain day, just in the accent colour */
+.calendar :global(.rdp-today:not(.rdp-selected) .rdp-day_button) {
+    color: var(--rdp-accent-color);
+    font-weight: 600;
+}
+
+.calendar :global(.rdp-selected) {
+    font-size: inherit;
+    font-weight: 400;
+}
+
+.calendar :global(.rdp-selected:not(.rdp-range_middle) .rdp-day_button) {
+    background: var(--rdp-accent-color);
+    color: #fff;
+}
+
+/* Keyboard focus. The picked day keeps just its filled circle: the calendar moves
+   focus onto it after a pick, which would otherwise ring it */
+.calendar :global(.rdp-selected .rdp-day_button:focus-visible) {
+    outline: none;
+}
+
+.calendar :global(.rdp-day:not(.rdp-selected) .rdp-day_button:focus-visible) {
+    outline: 2px solid color-mix(in srgb, var(--rdp-accent-color) 40%, transparent);
+    outline-offset: 1px;
+}
+
 /* The picked day and the days after it, for a booking that runs several days.
    A band in the light accent behind the days, the first day a filled circle. */
 
@@ -24,14 +74,14 @@
     border-bottom-right-radius: 50%;
 }
 
-/* A one-day span is both ends */
+/* A one-day span is both ends: just the filled circle, no band around it */
 .spanStart.spanEnd {
     border-radius: 50%;
+    background: none;
 }
 
 .span :global(.rdp-day_button) {
     color: var(--rdp-accent-color);
-    font-weight: 600;
 }
 
 .spanStart :global(.rdp-day_button) {

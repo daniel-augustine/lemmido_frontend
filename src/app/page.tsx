@@ -87,8 +87,9 @@ export default function Page() {
                 </section>
 
                 {/* Services */}
-                <section id="services" className={styles.section}>
+                <section id="services" className={`${styles.section} ${styles.tinted}`}>
                     <div className={styles.container}>
+                        <p className={`${styles.eyebrow} ${styles.center}`}>Our Services</p>
                         <h2 className={`${styles.h2} ${styles.center}`}>Services for Booking</h2>
                         <ServicesGrid/>
                         <ul className={styles.features}>

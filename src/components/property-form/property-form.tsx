@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { authClient } from "../../lib/auth-client";
 import { currentLocation } from "../../lib/current-location";
-import { accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, Stepper, WHO_FOR, type Details, type WhoFor } from "../ride-form/booking-shared";
+import { accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, StepHeading, Stepper, WHO_FOR, type Details, type WhoFor } from "../ride-form/booking-shared";
 import { type PickedLocation } from "../ride-form/kerala";
 import PlaceSearch from "../ride-form/place-search";
 import RideMap from "../ride-form/ride-map";
@@ -108,11 +108,7 @@ export default function PropertyForm() {
                 <Stepper steps={STEPS} step={0}/>
 
                 <form onSubmit={handleSubmit} noValidate className={styles.body}>
-                    <h1 className={styles.heading}>
-                        Tell us about the property?
-                        <span className={styles.count}>1 of {STEPS.length}</span>
-                    </h1>
-                    <p className={styles.lead}>Choose the service you need.</p>
+                    <StepHeading service="Property checker" icon="property" step={0} total={STEPS.length} title="Tell us about the property" lead="Choose the service you need."/>
 
                     {/* One grid, so each row lines up across both columns: service and type,
                         who it's for and where, then the details beside the map */}
