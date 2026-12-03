@@ -11,7 +11,7 @@ import BookingTimeSelect from "../booking-time-select";
 import type { PickedLocation } from "./kerala";
 import PlaceSearch from "./place-search";
 import RideMap from "./ride-map";
-import { QuoteSubmitted, accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, Stepper, WHO_FOR, type Details, type WhoFor } from "./booking-shared";
+import { QuoteSubmitted, accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, ServiceIcon, StepHeading, Stepper, WHO_FOR, type Details, type WhoFor } from "./booking-shared";
 import { useTrip, type Quote, type Trip, type VehicleSource } from "./use-trip";
 import styles from "./booking-wizard.module.css";
 
@@ -67,6 +67,9 @@ const HOURS_FIELD: Record<Kind, { label: string; min: number; hint: string }> = 
 
 // The backend's service for each kind of ride (services.service_id, from the seed)
 // A hospital visit is booked as a companion with the purpose fixed to "hospital"
+// The service's name, shown above every step's heading
+const SERVICE_NAME: Record<Kind, string> = { driver: "Driver", companion: "Companion", hospital_visit: "Hospital visit" };
+
 const SERVICE_ID: Record<Kind, string> = { driver: "ser_01", companion: "ser_03", hospital_visit: "ser_03" };
 
 // R1: a task lasts at most 9 h. Longer jobs need an admin's approval: the customer
@@ -173,18 +176,6 @@ function describe(data: FormData) {
         extras.length > 0 && `Extras: ${extras.join(", ")}`,
         text("description"),
     ].filter(Boolean).join("\n");
-}
-
-function StepHeading({ step, title, lead }: { step: number; title: string; lead: string }) {
-    return (
-        <>
-            <h1 className={styles.heading}>
-                {title}
-                {step < DONE_STEP && <span className={styles.count}>{step + 1} of 6</span>}
-            </h1>
-            <p className={styles.lead}>{lead}</p>
-        </>
-    );
 }
 
 // The Vehicle step's car images only mount when that step opens, so they would pop in late.
@@ -372,6 +363,12 @@ export default function RideForm({ kind }: Props) {
         setStep(step - 1);
     }
 
+    // Back to an earlier step, from the step tracker
+    function goToStep(target: number) {
+        setError(null);
+        setStep(target);
+    }
+
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (step < REVIEW_STEP) {
@@ -436,12 +433,13 @@ export default function RideForm({ kind }: Props) {
                         <Image src="/booking/close.svg" alt="" width={24} height={24}/>
                     </Link>
                 </div>
-                <Stepper steps={STEPS} step={step}/>
+                {/* Back to a finished step, until the booking is sent */}
+                <Stepper steps={STEPS} step={step} onStepClick={step <= REVIEW_STEP && !saving ? goToStep : undefined}/>
 
-                <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.body}>
+                <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.body} data-step={step === REVIEW_STEP ? "review" : undefined}>
                     {/* Every step stays mounted (only hidden), so going back keeps what was entered */}
                     <fieldset ref={(el) => { stepRefs.current[0] = el; }} hidden={step !== 0} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading step={0} title="Who are you booking for?" lead={`Tell us who needs the ${kind === "driver" ? "transportation" : kind === "hospital_visit" ? "hospital visit" : "companion"} service.`}/>
+                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={0} title="Who are you booking for?" lead={`Tell us who needs the ${kind === "driver" ? "transportation" : kind === "hospital_visit" ? "hospital visit" : "companion"} service.`}/>
                         <div className={`${styles.columns} ${styles.columnsWide}`}>
                             <div className={styles.stack}>
                                 <div className={styles.whoRow} role="radiogroup" aria-label="Who is it for?">
@@ -514,17 +512,34 @@ export default function RideForm({ kind }: Props) {
                                         />
                                     </div>
                                 </div>
+                                <h2 className={styles.sectionTitle}>Extras (Optional)</h2>
+                                <div className={styles.fieldRow} style={{ gap: "10px 50px" }}>
+                                    {EXTRAS.map((extra) => (
+                                        <label key={extra.value} className={styles.check}>
+                                            <input type="checkbox" name={extra.value}/>
+                                            {extra.label}
+                                        </label>
+                                    ))}
+                                </div>
                             </div>
+                            {/* At the card's right edge, beside the details and above the buttons */}
                             <div className={styles.illustration} aria-hidden="true">
-                                <Image src="/booking/blob-1.svg" alt="" width={242} height={216} className={styles.blob1}/>
-                                <Image src="/booking/blob-2.svg" alt="" width={281} height={219} className={styles.blob2} style={{ transform: "rotate(90deg)", transformOrigin: "center" }}/>
-                                <Image src="/booking/family.png" alt="" width={252} height={268} loading="eager" className={styles.family}/>
+                                {kind === "driver" ? (
+                                    // The driver in the purple car, on its own blobs
+                                    <Image src="/booking/driver-doodle.png" alt="" width={498} height={545} loading="eager" className={styles.doodle}/>
+                                ) : (
+                                    <>
+                                        <Image src="/booking/blob-1.svg" alt="" width={242} height={216} className={styles.blob1}/>
+                                        <Image src="/booking/blob-2.svg" alt="" width={281} height={219} className={styles.blob2} style={{ transform: "rotate(90deg)", transformOrigin: "center" }}/>
+                                        <Image src="/booking/family.png" alt="" width={252} height={268} loading="eager" className={styles.family}/>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </fieldset>
 
                     <fieldset ref={(el) => { stepRefs.current[1] = el; }} hidden={step !== 1} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading step={1} title="Where do you need the ride?" lead="Enter your pickup and drop location to continue."/>
+                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={1} title="Where do you need the ride?" lead="Enter your pickup and drop location to continue."/>
                         <div className={styles.columns}>
                             <div className={styles.stack}>
                                 {(["from", "to"] as const).map((field) => (
@@ -596,7 +611,7 @@ export default function RideForm({ kind }: Props) {
                     </fieldset>
 
                     <fieldset ref={(el) => { stepRefs.current[2] = el; }} hidden={step !== 2} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading step={2} title="Select date and time" lead={`Choose when you need the ${who}.`}/>
+                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={2} title="Select date and time" lead={`Choose when you need the ${who}.`}/>
                         <div className={styles.notice}>
                             <Image src="/booking/notice.svg" alt="" width={29} height={29}/>
                             <div>
@@ -654,7 +669,7 @@ export default function RideForm({ kind }: Props) {
                     </fieldset>
 
                     <fieldset ref={(el) => { stepRefs.current[3] = el; }} hidden={step !== 3} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading step={3} title="Choose your vehicle" lead={`Select how ${traveller} travel.`}/>
+                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={3} title="Choose your vehicle" lead={`Select how ${traveller} travel.`}/>
                         <div className={styles.stack} style={{ marginTop: 20 }}>
                             <h2 className={styles.sectionTitle}>Vehicle</h2>
                             <div className={styles.vehicles} role="radiogroup" aria-label="Vehicle">
@@ -693,87 +708,77 @@ export default function RideForm({ kind }: Props) {
                                     </span>
                                 </label>
                             </div>
-                            <h2 className={styles.sectionTitle} style={{ marginTop: 12 }}>Extras (Optional)</h2>
-                            <div className={styles.extras}>
-                                <div className={styles.fieldRow} style={{ gap: 40 }}>
-                                    {EXTRAS.map((extra) => (
-                                        <label key={extra.value} className={styles.check}>
-                                            <input type="checkbox" name={extra.value}/>
-                                            {extra.label}
-                                        </label>
-                                    ))}
+                            {/* Driver: a job over several days (the extras are on the first step) */}
+                            {kind === "driver" && (
+                                <div className={styles.days}>
+                                    <Image src="/booking/calendar.svg" alt="" width={25} height={25}/>
+                                    <span id="days-label">Multiple-day booking?</span>
+                                    <span className={styles.stepperButtons} role="group" aria-labelledby="days-label">
+                                        <button type="button" className={styles.iconButton} aria-label="One day fewer" disabled={days <= 1} onClick={() => setDays(days - 1)}>
+                                            <Image src="/booking/minus.svg" alt="" width={20} height={20}/>
+                                        </button>
+                                        <output aria-live="polite">{days}</output>
+                                        <button type="button" className={styles.iconButton} aria-label="One day more" disabled={days >= MAX_TRIP_DAYS} onClick={() => setDays(days + 1)}>
+                                            <Image src="/booking/plus.svg" alt="" width={20} height={20}/>
+                                        </button>
+                                    </span>
                                 </div>
-                                {kind === "driver" && (
-                                    <div className={styles.days}>
-                                        <Image src="/booking/calendar.svg" alt="" width={25} height={25}/>
-                                        <span id="days-label">Multiple-day booking?</span>
-                                        <span className={styles.stepperButtons} role="group" aria-labelledby="days-label">
-                                            <button type="button" className={styles.iconButton} aria-label="One day fewer" disabled={days <= 1} onClick={() => setDays(days - 1)}>
-                                                <Image src="/booking/minus.svg" alt="" width={20} height={20}/>
-                                            </button>
-                                            <output aria-live="polite">{days}</output>
-                                            <button type="button" className={styles.iconButton} aria-label="One day more" disabled={days >= MAX_TRIP_DAYS} onClick={() => setDays(days + 1)}>
-                                                <Image src="/booking/plus.svg" alt="" width={20} height={20}/>
-                                            </button>
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
+                            )}
                         </div>
                     </fieldset>
 
                     <fieldset ref={(el) => { stepRefs.current[4] = el; }} hidden={step !== REVIEW_STEP} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading step={REVIEW_STEP} title="Review" lead="Check all the details before proceeding."/>
+                        <StepHeading service={SERVICE_NAME[kind]} icon={kind} total={STEPS.length} step={REVIEW_STEP} title="Review" lead="Check all the details before proceeding."/>
                         <div className={styles.reviewGrid}>
-                            <div className={styles.stack} style={{ gap: 12 }}>
-                                <ReviewCard icon={<Image src="/booking/review-passenger.svg" alt="" width={40} height={40}/>} title="Passenger Details" onEdit={() => setStep(0)}>
-                                    <span>{review.name}{review.gender ? `, ${review.gender}` : ""}</span>
-                                    <span>{review.phoneCode} {review.phone}</span>
-                                    <span className={styles.reviewMuted}>Booking for: {WHO_FOR.find((w) => w.value === whoFor)?.label}</span>
-                                </ReviewCard>
-                                <ReviewCard
-                                    icon={<span className={styles.reviewIcon}><Image src="/booking/review-pin.svg" alt="" width={17} height={22}/></span>}
-                                    title="Pickup → Destination"
-                                    onEdit={() => setStep(1)}
-                                >
-                                    <span>{from?.address}{review.fromLandmark ? ` (${review.fromLandmark})` : ""}</span>
-                                    <span>→ {to?.address}{review.toLandmark ? ` (${review.toLandmark})` : ""}</span>
-                                    {kind === "hospital_visit" && <span className={styles.reviewMuted}>Where to: Hospital</span>}
-                                    {kind === "companion" && review.companionPurpose && (
-                                        <span className={styles.reviewMuted}>
-                                            Where to: {COMPANION_PURPOSES.find((p) => p.value === review.companionPurpose)?.label}
+                            <div className={styles.reviewColumn}>
+                                <section className={styles.detailsCard}>
+                                    <h2>Details</h2>
+                                    <ReviewSection title="Passenger Details" onEdit={() => setStep(0)}>
+                                        <span>{review.name}{review.gender ? `, ${review.gender}` : ""}</span>
+                                        <span>{review.phoneCode} {review.phone}</span>
+                                        <span className={styles.reviewMuted}>Booking for: {WHO_FOR.find((w) => w.value === whoFor)?.label}</span>
+                                    </ReviewSection>
+                                    <ReviewSection title="Location" onEdit={() => setStep(1)}>
+                                        <ol className={styles.route}>
+                                            <li className={styles.routeFrom}><PlaceLines address={from?.address} landmark={review.fromLandmark}/></li>
+                                            <li className={styles.routeTo}><PlaceLines address={to?.address} landmark={review.toLandmark}/></li>
+                                        </ol>
+                                        {kind === "hospital_visit" && <span className={`${styles.reviewMuted} ${styles.afterPin}`}>Where to: Hospital</span>}
+                                        {kind === "companion" && review.companionPurpose && (
+                                            <span className={`${styles.reviewMuted} ${styles.afterPin}`}>
+                                                Where to: {COMPANION_PURPOSES.find((p) => p.value === review.companionPurpose)?.label}
+                                            </span>
+                                        )}
+                                    </ReviewSection>
+                                    <ReviewSection title="Date & Time" onEdit={() => setStep(2)}>
+                                        <span className={styles.dateRow}>
+                                            <span className={styles.dateBadge}>
+                                                <Image src="/booking/review-calendar.svg" alt="" width={15} height={17}/>
+                                            </span>
+                                            <span>
+                                                {review.time && to12Hour(review.time)} {date && formatDay(date)}
+                                                {endDate && ` to ${formatDay(endDate)} (${days} days)`}
+                                            </span>
                                         </span>
-                                    )}
-                                    {/* Only mounted on this step, so the extra map isn't loaded before it's needed */}
-                                    {step === REVIEW_STEP && (
-                                        <div className={styles.mapBox} style={{ marginTop: 8 }}>
-                                            <RideMap from={from} to={to} onMapPick={() => {}} minHeight={110}/>
-                                        </div>
-                                    )}
-                                </ReviewCard>
-                                <ReviewCard
-                                    icon={
-                                        <span className={styles.reviewIcon}>
-                                            <Image src="/booking/review-calendar.svg" alt="" width={18} height={20}/>
+                                        {hasOnSiteTime && <span className={`${styles.reviewMuted} ${styles.afterBadge}`}>{hoursField.label}: {formatHours(hours)}</span>}
+                                    </ReviewSection>
+                                    <ReviewSection title="Vehicle" onEdit={() => setStep(3)}>
+                                        <span className={styles.dateRow}>
+                                            <span className={styles.dateBadge}><ServiceIcon name="driver"/></span>
+                                            <span>{vehicleSource === "customer" ? "My Own Car" : "Lemmido Vehicle"}{roundTrip ? ", round trip" : ""}</span>
                                         </span>
-                                    }
-                                    title="Date & Time"
-                                    onEdit={() => setStep(2)}
-                                >
-                                    <span>
-                                        {review.time && to12Hour(review.time)} {date && formatDay(date)}
-                                        {endDate && ` to ${formatDay(endDate)} (${days} days)`}
-                                    </span>
-                                    {hasOnSiteTime && <span className={styles.reviewMuted}>{hoursField.label}: {formatHours(hours)}</span>}
-                                </ReviewCard>
-                                <ReviewCard icon={<Image src="/booking/review-vehicle.svg" alt="" width={40} height={40}/>} title="Vehicle" onEdit={() => setStep(3)}>
-                                    <span>{vehicleSource === "customer" ? "My Own Car" : "Lemmido Vehicle"}{roundTrip ? ", round trip" : ""}</span>
-                                    {EXTRAS.filter((e) => review[e.value]).map((e) => <span key={e.value}>{e.label}</span>)}
-                                </ReviewCard>
-                                <label className={styles.field}>
-                                    Notes (optional)
-                                    <textarea name="description" rows={2} placeholder="Seats, luggage, stops…" className={styles.textarea}/>
-                                </label>
+                                        {EXTRAS.some((e) => review[e.value]) && (
+                                            <span className={`${styles.reviewMuted} ${styles.afterBadge}`}>
+                                                Extras: {EXTRAS.filter((e) => review[e.value]).map((e) => e.label).join(", ")}
+                                            </span>
+                                        )}
+                                    </ReviewSection>
+                                    {/* Inside the card, so both cards end level */}
+                                    <label className={`${styles.field} ${styles.reviewSection} ${styles.reviewNotes}`}>
+                                        Anything we should know?
+                                        <textarea name="description" rows={2} placeholder="Seats, luggage, stops…" className={styles.textarea}/>
+                                    </label>
+                                </section>
                             </div>
                             <PriceDetails
                                 kind={kind}
@@ -789,7 +794,9 @@ export default function RideForm({ kind }: Props) {
                     {step === DONE_STEP && submitted && (
                         <div>
                             <StepHeading
-                                step={DONE_STEP}
+                                service={SERVICE_NAME[kind]}
+                                icon={kind}
+                                total={STEPS.length}
                                 title={submitted.booking.approvalMode === "auto" ? "Payment" : "Request sent"}
                                 lead={`Booking ${submitted.booking.bookingId}`}
                             />
@@ -856,16 +863,32 @@ export default function RideForm({ kind }: Props) {
     );
 }
 
-function ReviewCard({ icon, title, onEdit, children }: { icon: React.ReactNode; title: string; onEdit: () => void; children: React.ReactNode }) {
+// One part of the review's Details card: its name and an Edit link that goes back
+// to the step it came from, then what was entered
+function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
     return (
-        <section className={styles.reviewCard}>
+        <section className={styles.reviewSection}>
             <div className={styles.reviewHead}>
-                {icon}
-                <h2>{title}</h2>
+                <h3>{title}</h3>
                 <button type="button" className={styles.editLink} onClick={onEdit} aria-label={`Edit ${title}`}>Edit</button>
             </div>
             <div className={styles.reviewBody}>{children}</div>
         </section>
+    );
+}
+
+// A place as its name (the address up to the first comma) over the rest of the address
+function PlaceLines({ address = "", landmark }: { address?: string; landmark?: string }) {
+    const comma = address.indexOf(",");
+    const name = comma === -1 ? address : address.slice(0, comma);
+    const rest = comma === -1 ? "" : address.slice(comma + 1).trim();
+    return (
+        <>
+            <span className={styles.placeName}>{name}</span>
+            {(rest || landmark) && (
+                <span className={styles.placeAddress}>{[rest, landmark && `Landmark: ${landmark}`].filter(Boolean).join(" · ")}</span>
+            )}
+        </>
     );
 }
 
@@ -930,7 +953,7 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
                     <dl className={styles.priceRows}>
                         <div><dt>Distance</dt><dd>{customerKm(kind, trip).toFixed(1)} km</dd></div>
                         <div>
-                            <dt>{isCustomerRoundTrip(kind, trip) ? "Round trip" : "One way"}</dt>
+                            <dt>Duration{isCustomerRoundTrip(kind, trip) ? <small>round trip</small> : <small>one way</small>}</dt>
                             <dd>{formatDuration(customerDriveMinutes(kind, trip))}</dd>
                         </div>
                         {showOnSite && (
@@ -943,7 +966,7 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
                             <>
                                 <div>
                                     {/* Just the amount: the billed km and driving hours include the legs to and from our base */}
-                                    <dt>Drive Charge</dt>
+                                    <dt>Travel Charge</dt>
                                     <dd>{money(quote.travelAmount)}</dd>
                                 </div>
                                 {showOnSite && (
@@ -958,6 +981,13 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
                             </>
                         )}
                     </dl>
+                    {/* The price isn't known until the team sends a quote */}
+                    {quote.approvalMode === "admin" && (
+                        <div className={styles.total}>
+                            <span>Total</span>
+                            <strong className={styles.totalPending}>To be quoted</strong>
+                        </div>
+                    )}
                     {quote.approvalMode === "admin" ? (
                         // Once the request is sent, the confirmation takes the place of why it needs a quote
                         requested ? <QuoteSubmitted/> : <p className={styles.approval}>

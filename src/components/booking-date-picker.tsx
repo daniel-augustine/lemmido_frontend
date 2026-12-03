@@ -158,6 +158,7 @@ export default function BookingDatePicker(props: Props) {
         startMonth: firstDay,
         endMonth: lastMonth,
         disabled,
+        className: styles.calendar,
         style: {
             "--rdp-accent-color": accentColor,
             "--rdp-accent-background-color": `color-mix(in srgb, ${accentColor} 12%, white)`,
