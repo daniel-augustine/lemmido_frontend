@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { DayPicker, type DateRange, type Matcher } from "react-day-picker";
 import "react-day-picker/style.css";
+import styles from "./booking-date-picker.module.css";
 import { parseDateInputValue, toDateInputValue, useEarliestBookingDate } from "../lib/booking-dates";
 
 type Props = {
@@ -19,8 +20,14 @@ type Props = {
           // Task length (service + travel) in minutes. When set, days with no free helper
           // for a task this long can't be picked either
           taskMinutes?: number;
+          // How long before the pickup the helper leaves base, in minutes, so the free
+          // helper is checked for the whole job, base to base, as saving it does
+          leadMinutes?: number;
           // Called with the picked day as YYYY-MM-DD, or undefined when cleared
           onChange?: (day: string | undefined) => void;
+          // Fills the picked day and shades the days after it, this many days in all
+          // (e.g. a 3-day trip from the 28th shades the 28th to the 30th)
+          spanDays?: number;
       }
     // A span of days, submitted as `startName` and `endName` (YYYY-MM-DD). Counted in
     // nights for a stay (check-out after check-in), or in days for a job that runs
@@ -86,11 +93,14 @@ function useFullDates(from: string | undefined, to: string | undefined) {
     return useDateList(from && to ? `/bookings/full-dates?from=${from}&to=${to}` : undefined, "fullDates", "fully booked dates");
 }
 
-// YYYY-MM-DD days from `from` to `to` with no start time when any helper is free
-// for a task of `taskMinutes`. Empty without a task length, until loaded, or if loading fails.
-function useUnavailableDates(from: string | undefined, to: string | undefined, taskMinutes: number | undefined) {
+// YYYY-MM-DD days from `from` to `to` with no pickup time when any helper is free
+// for a task of `taskMinutes` that leaves base `leadMinutes` before the pickup.
+// Empty without a task length, until loaded, or if loading fails.
+function useUnavailableDates(from: string | undefined, to: string | undefined, taskMinutes: number | undefined, leadMinutes = 0) {
     return useDateList(
-        from && to && taskMinutes ? `/bookings/unavailable-dates?from=${from}&to=${to}&taskMinutes=${taskMinutes}` : undefined,
+        from && to && taskMinutes
+            ? `/bookings/unavailable-dates?from=${from}&to=${to}&taskMinutes=${taskMinutes}&leadMinutes=${leadMinutes}`
+            : undefined,
         "unavailableDates",
         "dates with no free helper",
     );
@@ -127,7 +137,8 @@ export default function BookingDatePicker(props: Props) {
     const lastDayValue = lastDay && toDateInputValue(lastDay);
     const fullDates = useFullDates(earliest, lastDayValue);
     const taskMinutes = props.mode === "range" ? undefined : props.taskMinutes;
-    const unavailableDates = useUnavailableDates(earliest, lastDayValue, taskMinutes);
+    const leadMinutes = props.mode === "range" ? undefined : props.leadMinutes;
+    const unavailableDates = useUnavailableDates(earliest, lastDayValue, taskMinutes, leadMinutes);
     const [day, setDay] = useState<Date | undefined>();
     const [range, setRange] = useState<DateRange | undefined>();
 
@@ -191,7 +202,11 @@ export default function BookingDatePicker(props: Props) {
             </>
         );
     } else {
-        const { onChange } = props;
+        const { onChange, spanDays } = props;
+        // The span's last day; local dates, so DST doesn't shift it
+        const spanEnd = day && spanDays && spanDays > 0
+            ? new Date(day.getFullYear(), day.getMonth(), day.getDate() + spanDays - 1)
+            : undefined;
         picker = (
             <>
                 <DayPicker
@@ -202,7 +217,10 @@ export default function BookingDatePicker(props: Props) {
                         setDay(picked);
                         onChange?.(picked && toDateInputValue(picked));
                     }}
-                    footer={day ? `Selected: ${day.toDateString()}` : "Pick a day."}
+                    {...(day && spanEnd ? {
+                        modifiers: { spanStart: day, span: { from: day, to: spanEnd }, spanEnd },
+                        modifiersClassNames: { spanStart: styles.spanStart, span: styles.span, spanEnd: styles.spanEnd },
+                    } : {})}
                 />
                 <HiddenField name={props.name} value={day ? toDateInputValue(day) : ""} error={day ? "" : "Pick a day on the calendar."}/>
             </>

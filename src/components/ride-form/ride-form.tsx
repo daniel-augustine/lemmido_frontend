@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
+import { preload } from "react-dom";
 import Link from "next/link";
 import { authClient } from "../../lib/auth-client";
 import { MIN_NOTICE_HOURS, parseDateInputValue, toDateInputValue } from "../../lib/booking-dates";
@@ -10,8 +11,8 @@ import BookingTimeSelect from "../booking-time-select";
 import type { PickedLocation } from "./kerala";
 import PlaceSearch from "./place-search";
 import RideMap from "./ride-map";
-import { accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, Stepper, WHO_FOR, type Details, type WhoFor } from "./booking-shared";
-import { useTrip, type Quote, type VehicleSource } from "./use-trip";
+import { QuoteSubmitted, accountDetails, COUNTRY_CODES, EMPTY_DETAILS, PlaceIcon, Stepper, WHO_FOR, type Details, type WhoFor } from "./booking-shared";
+import { useTrip, type Quote, type Trip, type VehicleSource } from "./use-trip";
 import styles from "./booking-wizard.module.css";
 
 type Ride = {
@@ -43,28 +44,29 @@ type SavedBooking = {
 
 type Field = "from" | "to";
 
-// A hospital visit is a companion booking whose purpose is always the hospital
+// A hospital visit is a companion booking whose destination is always a hospital
 type Kind = "driver" | "companion" | "hospital_visit";
 
 type Props = {
     kind: Kind;
 };
 
-const RED = "#e8193c";
+const RED = "#872e7c";
 
 const STEPS = ["Details", "Location", "Date & Time", "Vehicle", "Review", "Payment"];
 const REVIEW_STEP = 4;
 const DONE_STEP = 5;
 
 // The hours field each kind of ride asks for. A companion is booked for at least
-// half an hour; a driver may not wait at all.
+// an hour; a driver may not wait at all.
 const HOURS_FIELD: Record<Kind, { label: string; min: number; hint: string }> = {
-    companion: { label: "Service hours", min: 0.5, hint: "How long the companion stays with you, up to 9 hours." },
-    hospital_visit: { label: "Service hours", min: 0.5, hint: "How long the companion stays with you, up to 9 hours." },
+    companion: { label: "Service hours", min: 1, hint: "How long the companion stays with you, up to 9 hours." },
+    hospital_visit: { label: "Service hours", min: 1, hint: "How long the companion stays with you, up to 9 hours." },
     driver: { label: "Waiting time at the destination", min: 0, hint: "How long the driver waits before the return trip." },
 };
 
 // The backend's service for each kind of ride (services.service_id, from the seed)
+// A hospital visit is booked as a companion with the purpose fixed to "hospital"
 const SERVICE_ID: Record<Kind, string> = { driver: "ser_01", companion: "ser_03", hospital_visit: "ser_03" };
 
 // R1: a task lasts at most 9 h. Longer jobs need an admin's approval: the customer
@@ -86,9 +88,9 @@ const EXTRAS = [
     { value: "wheelchair", label: "Wheelchair Support" },
 ];
 
-// 0.5 h steps up to the 9 h a task may last
+// 1 h steps up to the 9 h a task may last
 function hourOptions(min: number) {
-    return Array.from({ length: 19 }, (_, i) => i / 2).filter((h) => h >= min);
+    return Array.from({ length: 10 }, (_, i) => i).filter((h) => h >= min);
 }
 
 // An amount in minor units (paise) as money, e.g. ₹1,945
@@ -120,6 +122,25 @@ function formatHours(hours: number) {
 
 // Saves the booking for the signed-in customer. The backend works out the trip and
 // price again, and checks the day isn't full and a helper is still free.
+// Why the picked pickup time can't be booked any more, or null when it can. Checked
+// when leaving the Date & Time and Vehicle steps, so the customer hears about it then
+// rather than after filling everything in. The notice period always applies; a job
+// that needs an admin has its helper assigned later, so only that is checked for it.
+async function timeProblem(date: string, time: string, taskMinutes: number | undefined, leadMinutes: number | undefined): Promise<string | null> {
+    if (Date.parse(`${date}T${time}:00+05:30`) - Date.now() < MIN_NOTICE_HOURS * 60 * 60 * 1000) {
+        return `That time is now less than ${MIN_NOTICE_HOURS} hours away. Please pick a later one.`;
+    }
+    if (!taskMinutes) return null;
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/bookings/check-availability`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ date, time, taskMinutes, leadMinutes }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return data.error ?? `Couldn't check that time (HTTP ${res.status}). Please try again.`;
+    return data.available ? null : "No helper is free at that time any more. Please pick another one.";
+}
+
 async function saveBooking(booking: Record<string, unknown>): Promise<SavedBooking> {
     // A short-lived token that tells the backend who is booking
     const tokenRes = await fetch("/api/rt-token");
@@ -166,7 +187,22 @@ function StepHeading({ step, title, lead }: { step: number; title: string; lead:
     );
 }
 
+// The Vehicle step's car images only mount when that step opens, so they would pop in late.
+// Preloading them with the same props as the <Image> below lets the browser reuse the request.
+const VEHICLE_IMAGES = [
+    { src: "/booking/car-own.png", width: 174, height: 112 },
+    { src: "/booking/car-lemmido.png", width: 170, height: 119 },
+] as const;
+
+function preloadVehicleImages() {
+    for (const image of VEHICLE_IMAGES) {
+        const { props } = getImageProps({ ...image, alt: "" });
+        preload(props.src, { as: "image", imageSrcSet: props.srcSet, fetchPriority: "low" });
+    }
+}
+
 export default function RideForm({ kind }: Props) {
+    preloadVehicleImages();
     const formRef = useRef<HTMLFormElement>(null);
     const stepRefs = useRef<(HTMLFieldSetElement | null)[]>([]);
     const [step, setStep] = useState(0);
@@ -199,6 +235,8 @@ export default function RideForm({ kind }: Props) {
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState<Ride | null>(null);
     const [saving, setSaving] = useState(false);
+    // Checking the picked time is still free before moving on
+    const [checking, setChecking] = useState(false);
     // What the review step lists, read from the form when it opens
     const [review, setReview] = useState<Record<string, string>>({});
     const [date, setDate] = useState<string | undefined>();
@@ -236,13 +274,15 @@ export default function RideForm({ kind }: Props) {
             : undefined,
     );
     const trip = tripState.status === "done" ? tripState.trip : null;
-    // The task length the helper availability is checked for: all the driving plus the
-    // time at the destination (the backend rounds it up to 30 min)
-    const tripMinutes = trip && Math.ceil(trip.taskMinutes);
     // Over 9 h or more than one day: an admin prices it and assigns the helper, so any
-    // time can be picked rather than only times a helper is free
-    const needsAdmin = trip !== null && (isMultiDay || (tripMinutes ?? 0) > MAX_TASK_MINUTES);
-    const taskMinutes = tripMinutes && !needsAdmin ? tripMinutes : undefined;
+    // time can be picked rather than only times a helper is free. The 9 h is the whole
+    // job window, base to base on the 30 min grid (as the backend's quote checks it):
+    // leaving base off the half hour can add up to 30 min to the driving and service time
+    const needsAdmin = trip !== null && (isMultiDay || trip.jobMinutes > MAX_TASK_MINUTES);
+    // What helper availability is checked for, unrounded so it's the same window saving
+    // the booking checks: the whole job, from leaving base leadMinutes before the pickup
+    const taskMinutes = trip && !needsAdmin ? trip.taskMinutes : undefined;
+    const leadMinutes = trip?.leaveBaseMinutes;
 
     // Why there are no times to pick yet
     let taskHint: string;
@@ -296,8 +336,30 @@ export default function RideForm({ kind }: Props) {
         return true;
     }
 
-    function goNext() {
-        if (!check(step, step)) return;
+    async function goNext() {
+        // Going to Review re-checks every step: a later one can undo an earlier one
+        // (another vehicle changes the trip, and so the free times)
+        if (!check(step + 1 === REVIEW_STEP ? 0 : step, step)) return;
+        // The picked time, checked again once the vehicle (and so the trip) is known too
+        if (step === 2 || step + 1 === REVIEW_STEP) {
+            const time = new FormData(formRef.current!).get("time");
+            if (date && typeof time === "string" && time) {
+                setChecking(true);
+                try {
+                    const problem = await timeProblem(date, time, taskMinutes, leadMinutes);
+                    if (problem) {
+                        setStep(2);
+                        setError(problem);
+                        return;
+                    }
+                } catch {
+                    setError("Couldn't check that time is still free. Please try again.");
+                    return;
+                } finally {
+                    setChecking(false);
+                }
+            }
+        }
         if (step + 1 === REVIEW_STEP) {
             const data = new FormData(formRef.current!);
             setReview(Object.fromEntries([...data.entries()].map(([k, v]) => [k, String(v)])));
@@ -316,6 +378,8 @@ export default function RideForm({ kind }: Props) {
             goNext();
             return;
         }
+        // A quote request is sent once
+        if (submitted) return;
         // A later step can undo an earlier one (another vehicle changes the free times)
         if (!check(0, REVIEW_STEP - 1) || !trip || !from || !to || !date) return;
         const data = new FormData(event.currentTarget);
@@ -351,7 +415,9 @@ export default function RideForm({ kind }: Props) {
                 endDate,
                 booking,
             });
-            setStep(DONE_STEP);
+            // Paid on the site: on to payment. A quote request stays on the review step,
+            // whose price panel then says it's submitted.
+            if (booking.approvalMode === "auto") setStep(DONE_STEP);
         } catch (saveError) {
             setError(`Couldn't save the booking: ${(saveError as Error).message}`);
         } finally {
@@ -366,7 +432,7 @@ export default function RideForm({ kind }: Props) {
             <div className={styles.card}>
                 <div className={styles.top}>
                     <Image src="/booking/logo.svg" alt="Lemmido" width={86} height={17}/>
-                    <Link href="/" className={styles.close} aria-label="Close and go back home">
+                    <Link href="/#services" className={styles.close} aria-label="Close and go back to services">
                         <Image src="/booking/close.svg" alt="" width={24} height={24}/>
                     </Link>
                 </div>
@@ -375,7 +441,7 @@ export default function RideForm({ kind }: Props) {
                 <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.body}>
                     {/* Every step stays mounted (only hidden), so going back keeps what was entered */}
                     <fieldset ref={(el) => { stepRefs.current[0] = el; }} hidden={step !== 0} style={{ border: "none", margin: 0, padding: 0 }}>
-                        <StepHeading step={0} title="Who are you booking for?" lead={`Tell us who needs the ${kind === "driver" ? "transportation" : "companion"} service.`}/>
+                        <StepHeading step={0} title="Who are you booking for?" lead={`Tell us who needs the ${kind === "driver" ? "transportation" : kind === "hospital_visit" ? "hospital visit" : "companion"} service.`}/>
                         <div className={`${styles.columns} ${styles.columnsWide}`}>
                             <div className={styles.stack}>
                                 <div className={styles.whoRow} role="radiogroup" aria-label="Who is it for?">
@@ -452,7 +518,7 @@ export default function RideForm({ kind }: Props) {
                             <div className={styles.illustration} aria-hidden="true">
                                 <Image src="/booking/blob-1.svg" alt="" width={242} height={216} className={styles.blob1}/>
                                 <Image src="/booking/blob-2.svg" alt="" width={281} height={219} className={styles.blob2} style={{ transform: "rotate(90deg)", transformOrigin: "center" }}/>
-                                <Image src="/booking/family.png" alt="" width={252} height={268} className={styles.family}/>
+                                <Image src="/booking/family.png" alt="" width={252} height={268} loading="eager" className={styles.family}/>
                             </div>
                         </div>
                     </fieldset>
@@ -547,6 +613,7 @@ export default function RideForm({ kind }: Props) {
                                     accentColor={RED}
                                     // A multi-day job is scheduled by an admin, so any day can start it
                                     taskMinutes={isMultiDay ? undefined : taskMinutes}
+                                    leadMinutes={leadMinutes}
                                     onChange={setDate}
                                 />
                             </div>
@@ -578,6 +645,7 @@ export default function RideForm({ kind }: Props) {
                                     accentColor={RED}
                                     date={date}
                                     taskMinutes={taskMinutes}
+                                    leadMinutes={leadMinutes}
                                     taskHint={taskHint}
                                     anyTime={needsAdmin}
                                 />
@@ -638,10 +706,7 @@ export default function RideForm({ kind }: Props) {
                                 {kind === "driver" && (
                                     <div className={styles.days}>
                                         <Image src="/booking/calendar.svg" alt="" width={25} height={25}/>
-                                        <span id="days-label">
-                                            Multiple-day booking?
-                                            <small>*Same driver for the whole trip</small>
-                                        </span>
+                                        <span id="days-label">Multiple-day booking?</span>
                                         <span className={styles.stepperButtons} role="group" aria-labelledby="days-label">
                                             <button type="button" className={styles.iconButton} aria-label="One day fewer" disabled={days <= 1} onClick={() => setDays(days - 1)}>
                                                 <Image src="/booking/minus.svg" alt="" width={20} height={20}/>
@@ -673,6 +738,7 @@ export default function RideForm({ kind }: Props) {
                                 >
                                     <span>{from?.address}{review.fromLandmark ? ` (${review.fromLandmark})` : ""}</span>
                                     <span>→ {to?.address}{review.toLandmark ? ` (${review.toLandmark})` : ""}</span>
+                                    {kind === "hospital_visit" && <span className={styles.reviewMuted}>Where to: Hospital</span>}
                                     {kind === "companion" && review.companionPurpose && (
                                         <span className={styles.reviewMuted}>
                                             Where to: {COMPANION_PURPOSES.find((p) => p.value === review.companionPurpose)?.label}
@@ -709,7 +775,14 @@ export default function RideForm({ kind }: Props) {
                                     <textarea name="description" rows={2} placeholder="Seats, luggage, stops…" className={styles.textarea}/>
                                 </label>
                             </div>
-                            <PriceDetails kind={kind} state={tripState} saving={saving} overLimit={needsAdmin}/>
+                            <PriceDetails
+                                kind={kind}
+                                state={tripState}
+                                saving={saving}
+                                overLimit={needsAdmin}
+                                multiDay={isMultiDay}
+                                requested={submitted !== null && submitted.booking.approvalMode !== "auto"}
+                            />
                         </div>
                     </fieldset>
 
@@ -771,7 +844,7 @@ export default function RideForm({ kind }: Props) {
                             </Link>
                         ) : step !== REVIEW_STEP && (
                             // The review step books from its price panel, so it only needs Back here
-                            <button type="submit" className={styles.btnNext} disabled={saving}>
+                            <button type="submit" className={styles.btnNext} disabled={saving || checking}>
                                 {nextLabel}
                                 <Image src="/booking/arrow-right-white.svg" alt="" width={20} height={20}/>
                             </button>
@@ -804,9 +877,42 @@ function formatDuration(minutes: number) {
     return [h > 0 && `${h} hr${h === 1 ? "" : "s"}`, (m > 0 || h === 0) && `${m} min${m === 1 ? "" : "s"}`].filter(Boolean).join(" ");
 }
 
+// Whether the customer travels both ways: a driver round trip, or a companion, who
+// brings the customer home. Only a one-way driver drops them off and leaves.
+function isCustomerRoundTrip(kind: Kind, trip: Trip) {
+    return kind !== "driver" || trip.roundTrip;
+}
+
+// The customer's drives, leaving out the legs to and from our base (they still count
+// towards the 9 h limit and the price): pickup → destination, plus destination →
+// pickup on a round trip. A trip without a return leg (a companion's) takes the way
+// back to be as long as the way there.
+function customerLegs(kind: Kind, trip: Trip) {
+    const [there, back = there] = trip.legs.slice(1, -1);
+    return isCustomerRoundTrip(kind, trip) ? [there!, back!] : [there!];
+}
+
+function customerDriveMinutes(kind: Kind, trip: Trip) {
+    return customerLegs(kind, trip).reduce((sum, leg) => sum + leg.durationSeconds, 0) / 60;
+}
+
+function customerKm(kind: Kind, trip: Trip) {
+    return customerLegs(kind, trip).reduce((sum, leg) => sum + leg.distanceMeters, 0) / 1000;
+}
+
 // The trip's price, how it's made up, and the button that books it
-// overLimit: the job runs over 9 h or several days, which is why an admin prices it
-function PriceDetails({ kind, state, saving, overLimit }: { kind: Kind; state: ReturnType<typeof useTrip>; saving: boolean; overLimit: boolean }) {
+// overLimit: the job runs over 9 h or several days, which is why an admin prices it;
+// multiDay: it's the several days; requested: the quote request has been sent
+type PriceDetailsProps = {
+    kind: Kind;
+    state: ReturnType<typeof useTrip>;
+    saving: boolean;
+    overLimit: boolean;
+    multiDay: boolean;
+    requested: boolean;
+};
+
+function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
     const trip = state.status === "done" ? state.trip : null;
     const quote = trip?.quote;
     const money = (amount: number) => formatMoney(amount, trip?.currency ?? "INR");
@@ -822,22 +928,24 @@ function PriceDetails({ kind, state, saving, overLimit }: { kind: Kind; state: R
             {trip && quote && (
                 <>
                     <dl className={styles.priceRows}>
-                        <div><dt>Distance</dt><dd>{trip.distanceKm.toFixed(1)} km</dd></div>
-                        <div><dt>Duration</dt><dd>{formatDuration(trip.taskMinutes)}</dd></div>
+                        <div><dt>Distance</dt><dd>{customerKm(kind, trip).toFixed(1)} km</dd></div>
+                        <div>
+                            <dt>{isCustomerRoundTrip(kind, trip) ? "Round trip" : "One way"}</dt>
+                            <dd>{formatDuration(customerDriveMinutes(kind, trip))}</dd>
+                        </div>
+                        {showOnSite && (
+                            <div>
+                                <dt>{kind === "driver" ? "Waiting time" : "Service hours"}</dt>
+                                <dd>{formatDuration(trip.onSiteMinutes)}</dd>
+                            </div>
+                        )}
                         {quote.approvalMode === "auto" && (
                             <>
                                 <div>
-                                    <dt>
-                                        Vehicle
-                                        <small>
-                                            {quote.billedKm !== null
-                                                ? `${quote.billedKm} km at ${money(quote.travelAmount / quote.billedKm)}`
-                                                : `${quote.billedDriveHrs} h driving at ${money(quote.travelAmount / (quote.billedDriveHrs || 1))}`}
-                                        </small>
-                                    </dt>
+                                    {/* Just the amount: the billed km and driving hours include the legs to and from our base */}
+                                    <dt>Drive Charge</dt>
                                     <dd>{money(quote.travelAmount)}</dd>
                                 </div>
-                                <div><dt>Tax</dt><dd>----</dd></div>
                                 {showOnSite && (
                                     <div>
                                         <dt>
@@ -851,10 +959,13 @@ function PriceDetails({ kind, state, saving, overLimit }: { kind: Kind; state: R
                         )}
                     </dl>
                     {quote.approvalMode === "admin" ? (
-                        <p className={styles.approval}>
-                            {overLimit
-                                ? "Admin approval is required for this service as it takes more than 9 hrs"
-                                : "Admin approval is required for this service."}
+                        // Once the request is sent, the confirmation takes the place of why it needs a quote
+                        requested ? <QuoteSubmitted/> : <p className={styles.approval}>
+                            {multiDay
+                                ? "The Lemmido team will share a quote with you, as the booking is for multiple days."
+                                : overLimit
+                                    ? "Admin approval is required for this service as it is away from the base location"
+                                    : "Admin approval is required for this service."}
                         </p>
                     ) : (
                         <>
@@ -869,11 +980,21 @@ function PriceDetails({ kind, state, saving, overLimit }: { kind: Kind; state: R
                     )}
                 </>
             )}
-            <button type="submit" className={styles.btnNext} disabled={saving || !quote} style={{ alignSelf: "flex-start" }}>
-                {saving ? "Booking…" : admin ? "Request Quote" : "Continue to Payment"}
-                <Image src="/booking/arrow-right-white.svg" alt="" width={20} height={20}/>
-            </button>
-            {admin && <p className={styles.payNote}>No payment now. You&apos;ll get a quote by email and pay only if you accept it.</p>}
+            {requested ? (
+                <>
+                    <button type="button" className={`${styles.btnNext} ${styles.btnSubmitted}`} disabled style={{ alignSelf: "flex-start" }}>
+                        Submitted
+                    </button>
+                </>
+            ) : (
+                <>
+                    <button type="submit" className={styles.btnNext} disabled={saving || !quote} style={{ alignSelf: "flex-start" }}>
+                        {saving ? "Booking…" : admin ? "Request Quote" : "Continue to Payment"}
+                        <Image src="/booking/arrow-right-white.svg" alt="" width={20} height={20}/>
+                    </button>
+                    {admin && <p className={styles.payNote}>No payment now. You&apos;ll get a quote by email and pay only if you accept it.</p>}
+                </>
+            )}
         </div>
     );
 }
