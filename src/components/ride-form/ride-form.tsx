@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Image, { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
+import { COUNTRIES, formatMoney, guessCountry, type Country } from "../../lib/currency";
 import { MIN_NOTICE_HOURS, parseDateInputValue, toDateInputValue } from "../../lib/booking-dates";
 import BookingDatePicker from "../booking-date-picker";
 import BookingTimeSelect from "../booking-time-select";
+import PayButton from "../pay-button";
 import type { PickedLocation } from "./kerala";
 import PlaceSearch from "./place-search";
 import RideMap from "./ride-map";
@@ -38,8 +41,6 @@ type SavedBooking = {
     approvalMode: Quote["approvalMode"];
     quoteAmount: number | null;
     currency: string;
-    // Path A: pay by then, or the booking lapses
-    payBy: string | null;
 };
 
 type Field = "from" | "to";
@@ -96,12 +97,6 @@ function hourOptions(min: number) {
     return Array.from({ length: 10 }, (_, i) => i).filter((h) => h >= min);
 }
 
-// An amount in minor units (paise) as money, e.g. ₹1,945
-function formatMoney(amount: number, currency: string) {
-    return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2, minimumFractionDigits: 0 })
-        .format(amount / 100);
-}
-
 // YYYY-MM-DD, `days` - 1 days after `date`: the last day of a job that starts on `date`
 function lastDayOf(date: string, days: number) {
     const day = parseDateInputValue(date);
@@ -144,10 +139,12 @@ async function timeProblem(date: string, time: string, taskMinutes: number | und
     return data.available ? null : "No helper is free at that time any more. Please pick another one.";
 }
 
+const SIGN_IN_ERROR = "Please sign in to book.";
+
 async function saveBooking(booking: Record<string, unknown>): Promise<SavedBooking> {
     // A short-lived token that tells the backend who is booking
     const tokenRes = await fetch("/api/rt-token");
-    if (tokenRes.status === 401) throw new Error("Please sign in to book.");
+    if (tokenRes.status === 401) throw new Error(SIGN_IN_ERROR);
     if (!tokenRes.ok) throw new Error(`Couldn't check you're signed in (HTTP ${tokenRes.status}).`);
     const { token }: { token: string } = await tokenRes.json();
 
@@ -192,7 +189,11 @@ function preloadVehicleImages() {
     }
 }
 
+// The device's time zone doesn't change while the page is open
+const noSubscription = () => () => {};
+
 export default function RideForm({ kind }: Props) {
+    const router = useRouter();
     preloadVehicleImages();
     const formRef = useRef<HTMLFormElement>(null);
     const stepRefs = useRef<(HTMLFieldSetElement | null)[]>([]);
@@ -225,6 +226,10 @@ export default function RideForm({ kind }: Props) {
     const [landmarks, setLandmarks] = useState<Record<Field, boolean>>({ from: false, to: false });
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState<Ride | null>(null);
+    // Where the customer pays from, which sets the currency: guessed until they pick
+    const guessedCountry = useSyncExternalStore(noSubscription, guessCountry, () => "IN" as const);
+    const [pickedCountry, setPickedCountry] = useState<Country | null>(null);
+    const country = pickedCountry ?? guessedCountry;
     const [saving, setSaving] = useState(false);
     // Checking the picked time is still free before moving on
     const [checking, setChecking] = useState(false);
@@ -382,6 +387,7 @@ export default function RideForm({ kind }: Props) {
         const data = new FormData(event.currentTarget);
         const time = String(data.get("time"));
         setSaving(true);
+        setError(null);
         try {
             // The notice period, a full day and a free helper are checked again by the backend
             const booking = await saveBooking({
@@ -398,6 +404,7 @@ export default function RideForm({ kind }: Props) {
                 ...(kind === "companion" ? { companionPurpose: data.get("companionPurpose") } : {}),
                 ...(kind === "hospital_visit" ? { companionPurpose: "hospital" } : {}),
                 description: describe(data),
+                country,
             });
             setSubmitted({
                 from,
@@ -416,7 +423,8 @@ export default function RideForm({ kind }: Props) {
             // whose price panel then says it's submitted.
             if (booking.approvalMode === "auto") setStep(DONE_STEP);
         } catch (saveError) {
-            setError(`Couldn't save the booking: ${(saveError as Error).message}`);
+            const { message } = saveError as Error;
+            setError(message === SIGN_IN_ERROR ? message : `Couldn't save the booking: ${message}`);
         } finally {
             setSaving(false);
         }
@@ -783,6 +791,9 @@ export default function RideForm({ kind }: Props) {
                             <PriceDetails
                                 kind={kind}
                                 state={tripState}
+                                error={error}
+                                country={country}
+                                onCountryChange={setPickedCountry}
                                 saving={saving}
                                 overLimit={needsAdmin}
                                 multiDay={isMultiDay}
@@ -798,7 +809,7 @@ export default function RideForm({ kind }: Props) {
                                 icon={kind}
                                 total={STEPS.length}
                                 title={submitted.booking.approvalMode === "auto" ? "Payment" : "Request sent"}
-                                lead={`Booking ${submitted.booking.bookingId}`}
+                                lead="Complete the payment to book."
                             />
                             <div className={styles.done} role="status" style={{ marginTop: 20 }}>
                                 <p style={{ margin: 0 }}>
@@ -813,9 +824,7 @@ export default function RideForm({ kind }: Props) {
                                     {submitted.booking.approvalMode === "auto" && submitted.booking.quoteAmount !== null ? (
                                         <>
                                             <strong>To pay: {formatMoney(submitted.booking.quoteAmount, submitted.booking.currency)}</strong>
-                                            Please pay by{" "}
-                                            {new Date(submitted.booking.payBy!).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}{" "}
-                                            (India time). A {who} is assigned once it&apos;s paid.
+                                            Your booking is saved, and a {who} assigned, once it&apos;s paid.
                                         </>
                                     ) : (
                                         <>
@@ -824,11 +833,28 @@ export default function RideForm({ kind }: Props) {
                                         </>
                                     )}
                                 </p>
+                                {submitted.booking.approvalMode === "auto" && submitted.booking.quoteAmount !== null && (
+                                    <PayButton
+                                        bookingId={submitted.booking.bookingId}
+                                        label={`Pay ${formatMoney(submitted.booking.quoteAmount, submitted.booking.currency)}`}
+                                        className={styles.btnNext}
+                                        errorClassName={styles.error}
+                                        autoStart
+                                        // The booking's page shows it confirmed, with the helper
+                                        onSettled={() => router.push(`/dashboard/bookings/${encodeURIComponent(submitted.booking.bookingId)}`)}
+                                    >
+                                        {/* Nothing is booked yet, so it's submitted again after changing it */}
+                                        <button type="button" className={styles.btnBack} onClick={() => { setSubmitted(null); setStep(REVIEW_STEP); }}>
+                                            Change details
+                                        </button>
+                                    </PayButton>
+                                )}
                             </div>
                         </div>
                     )}
 
-                    {error && <p role="alert" className={styles.error} style={{ marginTop: 20 }}>{error}</p>}
+                    {/* The review step shows it under its button, which can be far above this */}
+                    {error && step !== REVIEW_STEP && <p role="alert" className={styles.error} style={{ marginTop: 20 }}>{error}</p>}
 
                     <div className={styles.footer}>
                         {step === DONE_STEP ? (
@@ -929,16 +955,22 @@ function customerKm(kind: Kind, trip: Trip) {
 type PriceDetailsProps = {
     kind: Kind;
     state: ReturnType<typeof useTrip>;
+    error: string | null;
+    country: Country;
+    onCountryChange: (country: Country) => void;
     saving: boolean;
     overLimit: boolean;
     multiDay: boolean;
     requested: boolean;
 };
 
-function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
+function PriceDetails({ kind, state, error, country, onCountryChange, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
     const trip = state.status === "done" ? state.trip : null;
-    const quote = trip?.quote;
-    const money = (amount: number) => formatMoney(amount, trip?.currency ?? "INR");
+    // Without an exchange rate the price stays in INR, as the backend books it
+    const localCurrency = COUNTRIES.find((c) => c.code === country)!.currency;
+    const currency = trip?.quotes[localCurrency] ? localCurrency : "INR";
+    const quote = trip?.quotes[currency];
+    const money = (amount: number) => formatMoney(amount, currency);
     // A one-way driver doesn't wait, so there's no waiting charge to show
     const showOnSite = trip !== null && (kind !== "driver" || trip.roundTrip);
     const admin = quote?.approvalMode === "admin";
@@ -946,6 +978,17 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
     return (
         <div className={styles.priceCard}>
             <h2>Price Details</h2>
+            <label className={styles.field} style={{ flex: "none" }}>
+                Paying from
+                <select
+                    className={styles.select}
+                    value={country}
+                    onChange={(e) => onCountryChange(e.target.value as Country)}
+                    disabled={saving || requested}
+                >
+                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
+                </select>
+            </label>
             {state.status === "loading" && <p className={styles.reviewMuted}>Working out the price…</p>}
             {state.status === "error" && <p className={styles.error}>Couldn&apos;t work out the price: {state.message}</p>}
             {trip && quote && (
@@ -1019,9 +1062,22 @@ function PriceDetails({ kind, state, saving, overLimit, multiDay, requested }: P
             ) : (
                 <>
                     <button type="submit" className={styles.btnNext} disabled={saving || !quote} style={{ alignSelf: "flex-start" }}>
-                        {saving ? "Booking…" : admin ? "Request Quote" : "Continue to Payment"}
+                        {saving ? "Booking…" : admin ? "Request Quote" : "Proceed to Payment"}
                         <Image src="/booking/arrow-right-white.svg" alt="" width={20} height={20}/>
                     </button>
+                    {error && (
+                        <p role="alert" className={styles.error} style={{ margin: 0 }}>
+                            {error}
+                            {error === SIGN_IN_ERROR && (
+                                // A new tab, so what they've filled in here isn't lost
+                                <>
+                                    {" "}
+                                    <a href="/login?callbackURL=/dashboard" target="_blank" style={{ fontWeight: 600, textDecoration: "underline" }}>Sign in</a>
+                                    {" "}in a new tab, then come back here and try again. Your details are kept.
+                                </>
+                            )}
+                        </p>
+                    )}
                     {admin && <p className={styles.payNote}>No payment now. You&apos;ll get a quote by email and pay only if you accept it.</p>}
                 </>
             )}
