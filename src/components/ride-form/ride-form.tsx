@@ -812,14 +812,34 @@ export default function RideForm({ kind }: Props) {
                                 lead="Complete the payment to book."
                             />
                             <div className={styles.done} role="status" style={{ marginTop: 20 }}>
-                                <p style={{ margin: 0 }}>
-                                    From {submitted.from.address} to {submitted.to.address} on {formatDay(submitted.date)} at {submitted.time} IST
-                                    {submitted.endDate ? `, until ${formatDay(submitted.endDate)}` : ""}
-                                    {submitted.serviceHours !== undefined && `, for ${submitted.serviceHours} h`}
-                                    {submitted.waitingHours ? `, waiting ${submitted.waitingHours} h` : ""}
-                                    {submitted.vehicleSource === "customer" ? ", in your vehicle" : ", in our vehicle"}
-                                    {submitted.roundTrip ? ", round trip" : ""}.
-                                </p>
+                                <section className={styles.trip} aria-label="Your trip">
+                                    <div className={styles.tripRoute}>
+                                        <div className={styles.tripPlace}>
+                                            <small>From</small>
+                                            <PlaceLines address={submitted.from.address}/>
+                                        </div>
+                                        <span className={styles.tripLine} aria-hidden="true">
+                                            <span className={styles.dateBadge}><ServiceIcon name="driver"/></span>
+                                        </span>
+                                        <div className={styles.tripPlace}>
+                                            <small>To</small>
+                                            <PlaceLines address={submitted.to.address}/>
+                                        </div>
+                                    </div>
+                                    <dl className={styles.tripFacts}>
+                                        <div>
+                                            <dt>Date</dt>
+                                            <dd>{formatDay(submitted.date)}{submitted.endDate ? ` to ${formatDay(submitted.endDate)}` : ""}</dd>
+                                        </div>
+                                        <div><dt>Pickup time</dt><dd>{to12Hour(submitted.time)} IST</dd></div>
+                                        <div>
+                                            <dt>Vehicle</dt>
+                                            <dd>{submitted.vehicleSource === "customer" ? "My Own Car" : "Lemmido Vehicle"}{submitted.roundTrip ? ", round trip" : ""}</dd>
+                                        </div>
+                                        {submitted.serviceHours !== undefined && <div><dt>Service time</dt><dd>{formatHours(submitted.serviceHours)}</dd></div>}
+                                        {submitted.waitingHours ? <div><dt>Waiting time</dt><dd>{formatHours(submitted.waitingHours)}</dd></div> : null}
+                                    </dl>
+                                </section>
                                 <p className={styles.price} style={{ margin: 0 }}>
                                     {submitted.booking.approvalMode === "auto" && submitted.booking.quoteAmount !== null ? (
                                         <>

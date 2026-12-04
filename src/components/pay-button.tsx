@@ -71,7 +71,7 @@ export default function PayButton({ bookingId, label, className, errorClassName,
                 </button>
                 {state === "ready" && children}
             </div>
-            {error && <p role="alert" className={errorClassName}>{error}</p>}
+            {error && <p role="alert" className={errorClassName} style={{ marginTop: 12 }}>{error}</p>}
         </div>
     );
 }
