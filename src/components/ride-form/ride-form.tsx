@@ -1,15 +1,17 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import Image, { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "../../lib/auth-client";
-import { COUNTRIES, formatMoney, guessCountry, type Country } from "../../lib/currency";
+import { COUNTRIES, formatMoney, type Country } from "../../lib/currency";
+import { useCountry } from "../../lib/use-country";
 import { MIN_NOTICE_HOURS, parseDateInputValue, toDateInputValue } from "../../lib/booking-dates";
 import BookingDatePicker from "../booking-date-picker";
 import BookingTimeSelect from "../booking-time-select";
+import CountrySelect from "../country-select";
 import PayButton from "../pay-button";
 import type { PickedLocation } from "./kerala";
 import PlaceSearch from "./place-search";
@@ -189,9 +191,6 @@ function preloadVehicleImages() {
     }
 }
 
-// The device's time zone doesn't change while the page is open
-const noSubscription = () => () => {};
-
 export default function RideForm({ kind }: Props) {
     const router = useRouter();
     preloadVehicleImages();
@@ -226,11 +225,11 @@ export default function RideForm({ kind }: Props) {
     const [landmarks, setLandmarks] = useState<Record<Field, boolean>>({ from: false, to: false });
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState<Ride | null>(null);
-    // Where the customer pays from, which sets the currency: guessed until they pick
-    const guessedCountry = useSyncExternalStore(noSubscription, guessCountry, () => "IN" as const);
-    const [pickedCountry, setPickedCountry] = useState<Country | null>(null);
-    const country = pickedCountry ?? guessedCountry;
+    // Where the customer pays from, which sets the currency
+    const [country] = useCountry();
     const [saving, setSaving] = useState(false);
+    // On the payment step, with no payment under way: the booking can still be changed
+    const [canLeavePayment, setCanLeavePayment] = useState(false);
     // Checking the picked time is still free before moving on
     const [checking, setChecking] = useState(false);
     // What the review step lists, read from the form when it opens
@@ -371,6 +370,8 @@ export default function RideForm({ kind }: Props) {
     // Back to an earlier step, from the step tracker
     function goToStep(target: number) {
         setError(null);
+        // Nothing is booked until it's paid, so it's submitted again after changing it
+        if (step === DONE_STEP) setSubmitted(null);
         setStep(target);
     }
 
@@ -441,8 +442,8 @@ export default function RideForm({ kind }: Props) {
                         <Image src="/booking/close.svg" alt="" width={24} height={24}/>
                     </Link>
                 </div>
-                {/* Back to a finished step, until the booking is sent */}
-                <Stepper steps={STEPS} step={step} onStepClick={step <= REVIEW_STEP && !saving ? goToStep : undefined}/>
+                {/* Back to a finished step, until the booking is paid */}
+                <Stepper steps={STEPS} step={step} onStepClick={(step === DONE_STEP ? canLeavePayment : !saving) ? goToStep : undefined}/>
 
                 <form ref={formRef} onSubmit={handleSubmit} noValidate className={styles.body} data-step={step === REVIEW_STEP ? "review" : undefined}>
                     {/* Every step stays mounted (only hidden), so going back keeps what was entered */}
@@ -793,7 +794,6 @@ export default function RideForm({ kind }: Props) {
                                 state={tripState}
                                 error={error}
                                 country={country}
-                                onCountryChange={setPickedCountry}
                                 saving={saving}
                                 overLimit={needsAdmin}
                                 multiDay={isMultiDay}
@@ -840,11 +840,11 @@ export default function RideForm({ kind }: Props) {
                                         className={styles.btnNext}
                                         errorClassName={styles.error}
                                         autoStart
+                                        onReadyChange={setCanLeavePayment}
                                         // The booking's page shows it confirmed, with the helper
                                         onSettled={() => router.push(`/dashboard/bookings/${encodeURIComponent(submitted.booking.bookingId)}`)}
                                     >
-                                        {/* Nothing is booked yet, so it's submitted again after changing it */}
-                                        <button type="button" className={styles.btnBack} onClick={() => { setSubmitted(null); setStep(REVIEW_STEP); }}>
+                                        <button type="button" className={styles.btnBack} onClick={() => goToStep(REVIEW_STEP)}>
                                             Change details
                                         </button>
                                     </PayButton>
@@ -957,14 +957,13 @@ type PriceDetailsProps = {
     state: ReturnType<typeof useTrip>;
     error: string | null;
     country: Country;
-    onCountryChange: (country: Country) => void;
     saving: boolean;
     overLimit: boolean;
     multiDay: boolean;
     requested: boolean;
 };
 
-function PriceDetails({ kind, state, error, country, onCountryChange, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
+function PriceDetails({ kind, state, error, country, saving, overLimit, multiDay, requested }: PriceDetailsProps) {
     const trip = state.status === "done" ? state.trip : null;
     // Without an exchange rate the price stays in INR, as the backend books it
     const localCurrency = COUNTRIES.find((c) => c.code === country)!.currency;
@@ -978,17 +977,7 @@ function PriceDetails({ kind, state, error, country, onCountryChange, saving, ov
     return (
         <div className={styles.priceCard}>
             <h2>Price Details</h2>
-            <label className={styles.field} style={{ flex: "none" }}>
-                Paying from
-                <select
-                    className={styles.select}
-                    value={country}
-                    onChange={(e) => onCountryChange(e.target.value as Country)}
-                    disabled={saving || requested}
-                >
-                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.currency})</option>)}
-                </select>
-            </label>
+            <CountrySelect disabled={saving || requested}/>
             {state.status === "loading" && <p className={styles.reviewMuted}>Working out the price…</p>}
             {state.status === "error" && <p className={styles.error}>Couldn&apos;t work out the price: {state.message}</p>}
             {trip && quote && (

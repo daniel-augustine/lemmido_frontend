@@ -13,12 +13,14 @@ type Props = {
     autoStart?: boolean;
     // The booking is confirmed
     onSettled: () => void;
+    // Whether no payment is under way, so the customer may leave the page or change the booking
+    onReadyChange?: (ready: boolean) => void;
     // Other things to do instead of paying; gone while a payment is under way
     children?: React.ReactNode;
 };
 
 // Opens Razorpay's checkout for a booking and waits until it's confirmed
-export default function PayButton({ bookingId, label, className, errorClassName, autoStart = false, onSettled, children }: Props) {
+export default function PayButton({ bookingId, label, className, errorClassName, autoStart = false, onSettled, onReadyChange, children }: Props) {
     const { data: session } = authClient.useSession();
     const [state, setState] = useState<"ready" | "busy" | "processing">(autoStart ? "busy" : "ready");
     const [error, setError] = useState("");
@@ -26,7 +28,11 @@ export default function PayButton({ bookingId, label, className, errorClassName,
     async function checkout() {
         try {
             const result = await payForBooking(bookingId, { name: session?.user.name, email: session?.user.email });
-            if (result === "confirmed") onSettled();
+            if (result === "confirmed") {
+                // Stays busy until the page moves on: there's nothing left to pay or change
+                onSettled();
+                return;
+            }
             setState(result === "processing" ? "processing" : "ready");
         } catch (payError) {
             setError((payError as Error).message);
@@ -39,6 +45,11 @@ export default function PayButton({ bookingId, label, className, errorClassName,
         setState("busy");
         checkout();
     }
+
+    useEffect(() => {
+        onReadyChange?.(state === "ready");
+        return () => onReadyChange?.(false);
+    }, [state, onReadyChange]);
 
     // Once only: React runs effects twice in development
     const started = useRef(false);
