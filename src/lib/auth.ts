@@ -15,6 +15,9 @@ export const auth = betterAuth({
     additionalFields: {
       // E.164; not collected at sign-in, users can't set it themselves
       phoneNumber: { type: "string", required: false, input: false, fieldName: "phone_number" },
+      // customer | admin | employee. Read-only here: input: false stops users making
+      // themselves an admin. The backend checks the role itself on admin routes.
+      role: { type: "string", required: false, input: false },
     },
   },
   session: {
