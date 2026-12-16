@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthCard, Field, openHostedPage, safeCallback, setNewPassword, startLogIn, type NewPasswordChallenge } from "./auth-shared";
+import { AuthCard, Field, safeCallback, setNewPassword, startLogIn, type NewPasswordChallenge } from "./auth-shared";
 import type { Portal } from "../../lib/roles";
 import styles from "./auth.module.css";
 
@@ -105,9 +105,12 @@ export default function LoginForm({ portal }: { portal?: Portal } = {}) {
                 {created && <p role="status" className={styles.notice}>Your account is ready. Please log in.</p>}
                 <Field label="Email Address" name="email" type="email" autoComplete="username" placeholder="name@example.com"/>
                 <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password"/>
-                <button type="button" className={`${styles.linkButton} ${styles.forgot}`} onClick={() => openHostedPage("/forgotPassword", callbackURL)}>
+                <Link
+                    href={`/forgot-password?${new URLSearchParams({ ...(portal ? { portal } : {}), callbackURL })}`}
+                    className={`${styles.linkButton} ${styles.forgot}`}
+                >
                     Forgot your password?
-                </button>
+                </Link>
                 {error && <p role="alert" className={styles.error}>{error}</p>}
                 <button type="submit" className={styles.submit} disabled={busy}>
                     {busy ? "Logging in…" : "Log In"}

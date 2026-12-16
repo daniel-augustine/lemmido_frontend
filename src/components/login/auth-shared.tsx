@@ -109,17 +109,6 @@ export async function postJson<T>(path: string, body: unknown): Promise<T & { er
     }
 }
 
-// Opens one of Cognito's hosted pages (e.g. /forgotPassword) with the same query as
-// its sign-in: better-auth sets the state cookie and handles the callback, so the
-// customer comes back signed in
-export async function openHostedPage(pathname: string, callbackURL: string) {
-    const { data } = await authClient.signIn.social({ provider: "cognito", callbackURL, disableRedirect: true });
-    if (!data?.url) return;
-    const url = new URL(data.url);
-    url.pathname = pathname;
-    window.location.href = url.toString();
-}
-
 export function Field({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
     return (
         <label className={styles.field}>

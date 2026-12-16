@@ -64,6 +64,7 @@ export default function StaffShell({
                 </nav>
                 <div className={styles.user}>
                     <span className={styles.userName}>{userName}</span>
+                    <Link href="/change-password" className={styles.link}>Change password</Link>
                     <button type="button" className={styles.ghostButton} onClick={signOut}>Sign out</button>
                 </div>
             </header>
