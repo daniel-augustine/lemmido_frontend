@@ -97,6 +97,9 @@ export default function AccountMenu() {
                                     My bookings
                                 </Link>
                             )}
+                            <Link href="/change-password" role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
+                                Change password
+                            </Link>
                             <button
                                 type="button"
                                 role="menuitem"

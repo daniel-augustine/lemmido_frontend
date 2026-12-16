@@ -13,6 +13,7 @@ import {
     CalendarPlusIcon,
     ClockIcon,
     GridIcon,
+    KeyIcon,
     LogoutIcon,
     PersonIcon,
     PhoneIcon,
@@ -427,6 +428,9 @@ export default function Dashboard() {
                         </li>
                     )}
                 </ul>
+                <Link href="/change-password" className={styles.navItem} aria-label="Change password" title="Change password">
+                    <KeyIcon size={18}/>
+                </Link>
                 <button type="button" className={styles.navItem} onClick={signOut} aria-label="Sign out" title="Sign out">
                     <LogoutIcon size={18}/>
                 </button>

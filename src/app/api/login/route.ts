@@ -26,7 +26,7 @@ const KNOWN_ERRORS = {
     // Only sent when the pool reveals unknown users; same message, so it doesn't
     UserNotFoundException: { status: 401, message: WRONG_DETAILS },
     UserNotConfirmedException: { status: 403, message: "Your account must be confirmed before you can log in. Please check your email." },
-    PasswordResetRequiredException: { status: 403, message: "You need to reset your password before logging in." },
+    PasswordResetRequiredException: { status: 403, message: "You need to reset your password before logging in. Use “Forgot your password?” below." },
     TooManyRequestsException: TOO_MANY,
     LimitExceededException: TOO_MANY,
 };

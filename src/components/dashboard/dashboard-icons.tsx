@@ -78,6 +78,13 @@ export const LogoutIcon = (p: IconProps) => (
     </Svg>
 );
 
+export const KeyIcon = (p: IconProps) => (
+    <Svg {...p}>
+        <circle cx="8" cy="15" r="4"/>
+        <path d="m10.8 12.2 8.7-8.7M16 7l2.5 2.5M18.5 4.5 21 7"/>
+    </Svg>
+);
+
 export const SearchIcon = (p: IconProps) => (
     <Svg {...p}>
         <circle cx="11" cy="11" r="7"/>

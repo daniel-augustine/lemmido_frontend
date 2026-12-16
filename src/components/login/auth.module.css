@@ -192,6 +192,13 @@
     background: color-mix(in srgb, var(--red) 88%, black);
 }
 
+/* A link that looks like the submit button, e.g. "Go to Log In" */
+.submitLink {
+    display: grid;
+    place-items: center;
+    text-decoration: none;
+}
+
 .submit:disabled {
     opacity: 0.6;
     cursor: progress;

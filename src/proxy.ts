@@ -42,8 +42,8 @@ function isPortalPath(pathname: string): boolean {
 
 export const config = {
     matcher: [
-        // Every page except login and sign-up (so anyone can still switch accounts),
+        // Every page except login, sign-up and the password pages (open to customers and staff alike),
         // API routes, Next.js files and anything with a file extension (images, icons…)
-        "/((?!login(?:/|$)|signup(?:/|$)|api/|_next/static|_next/image|.*\\..*).*)",
+        "/((?!login(?:/|$)|signup(?:/|$)|forgot-password(?:/|$)|change-password(?:/|$)|api/|_next/static|_next/image|.*\\..*).*)",
     ],
 };
