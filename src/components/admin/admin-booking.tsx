@@ -10,6 +10,7 @@ import { JobProgress, JobTracking } from "./admin-booking-progress";
 import bookingStyles from "./admin-booking.module.css";
 import styles from "./admin.module.css";
 import {
+    AdminBackLink,
     AdminShell,
     ConfirmButton,
     formatMoney,
@@ -297,9 +298,7 @@ export default function AdminBooking({ bookingId, adminName, from }: { bookingId
 
     return (
         <AdminShell adminName={adminName} alertCount={alerts.data?.alerts.length}>
-            <Link href={bookingReturnHref(from)} replace className={bookingStyles.backLink}>
-                <ArrowRightIcon size={15}/>Back
-            </Link>
+            <AdminBackLink href={bookingReturnHref(from)} replace/>
             {!detail.data && !detail.error && <p className={base.muted}>Loading the booking…</p>}
             {detail.error && <p className={`${styles.notice} ${styles.noticeBad}`} role="alert">{detail.error}</p>}
             <NoticeBar notice={notice}/>
